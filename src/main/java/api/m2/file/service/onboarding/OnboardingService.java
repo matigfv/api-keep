@@ -57,6 +57,7 @@ public class OnboardingService {
                 : created.getFirst().id();
 
         userSettingService.upsertForUser(owner.id(), UserSettingKey.DEFAULT_WORKSPACE, defaultWorkspaceId);
+        userSettingService.pushDefaultToIdentity(defaultWorkspaceId);
 
         fileService.getPersonalFolder(defaultWorkspaceId);
         if (onBoardingForm.filesToAdd() != null) {

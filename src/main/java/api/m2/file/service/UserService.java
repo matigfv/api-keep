@@ -10,6 +10,7 @@ import api.m2.file.exceptions.EntityNotFoundException;
 import api.m2.file.exceptions.PermissionDeniedException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -46,6 +47,13 @@ public class UserService {
     @Cacheable(cacheNames = CacheConfiguration.USER_CACHE, key = "'me:' + @userService.getAuthenticatedEmail()")
     public UserMe getMe() {
         return identityClient.getMe();
+    }
+
+    /** Drops the caller's cached {@link #getMe()} so a change made in api-identity (e.g. the default
+     * workspace) is visible immediately instead of after the 5h TTL. Same key as getMe(). */
+    @CacheEvict(cacheNames = CacheConfiguration.USER_CACHE, key = "'me:' + @userService.getAuthenticatedEmail()")
+    public void evictMe() {
+        // eviction is done by the annotation
     }
 
     /** Resuelve el email del caller autenticado desde el SecurityContext — usado como key de

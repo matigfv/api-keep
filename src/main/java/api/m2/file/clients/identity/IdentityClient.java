@@ -3,6 +3,7 @@ package api.m2.file.clients.identity;
 import api.m2.file.clients.identity.requests.AcceptRejectInvitationDTO;
 import api.m2.file.clients.identity.requests.AddWorkspaceRecord;
 import api.m2.file.clients.identity.requests.OnboardingStartRequest;
+import api.m2.file.clients.identity.requests.SetDefaultWorkspaceRequest;
 import api.m2.file.clients.identity.requests.UserToAdd;
 import api.m2.file.clients.identity.requests.WorkspaceSendInvitationDTO;
 import api.m2.file.clients.identity.response.OnboardingStartResponse;
@@ -45,6 +46,10 @@ public interface IdentityClient {
 
     @PostExchange("/v1/workspaces")
     List<WorkspaceAdded> createWorkspaces(@RequestBody List<AddWorkspaceRecord> workspaces);
+
+    /** Sets the caller's default workspace for this app (identity reads the app from the JWT). */
+    @PutExchange("/v1/workspaces/default")
+    void setDefaultWorkspace(@RequestBody SetDefaultWorkspaceRequest request);
 
     @GetExchange("/v1/workspaces/members")
     List<WorkspaceMemberDTO> getWorkspaces();

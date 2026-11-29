@@ -62,6 +62,7 @@ public class WorkspaceService {
         Long userId = userService.getMe().id();
 
         identityClient.leaveWorkspace(workspaceId);
+        userService.evictMe();
 
         userSettingService.getDefaultWorkspaceId(userId)
                 .filter(workspaceId::equals)

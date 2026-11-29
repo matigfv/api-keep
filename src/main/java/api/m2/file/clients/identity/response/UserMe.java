@@ -13,6 +13,7 @@ public record UserMe(
     public record Metadata(
             boolean isFirstLogin,
             boolean hasSeenTour,
-            List<String> userRole
+            List<String> userRole,
+            Long defaultWorkspaceId
     ) { }
 }

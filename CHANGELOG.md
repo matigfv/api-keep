@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.11.0] - 2026-11-29
+
+### Changed
+- The default workspace (`DEFAULT_WORKSPACE`) is now owned by api-identity (per user and calling
+  app). `GET /v1/settings/defaults/DEFAULT_WORKSPACE` reads `UserMe.metadata.defaultWorkspaceId`
+  from the cached `me`; `PUT` calls identity's `PUT /v1/workspaces/default` first (identity checks
+  membership, a rejection propagates and nothing is stored locally) and evicts the `me:` cache
+  entry so the new default is not stale for up to 5h. The local `user_settings` row is still kept
+  in sync (removed in a later phase, once the frontends no longer depend on it).
+- `leaveWorkspace` also evicts the cached `me` (identity clears the default on leave). Removing
+  *another* member cannot evict their cache (keyed by email), so their cached default may lag up to 5h.
+
+### Added
+- Lazy migration: when identity has no default but a local `user_settings` row exists, the first
+  read pushes it to identity (best-effort; a failure is logged and the local value is still
+  returned). Onboarding also pushes the default it creates.
+- `IdentityClient.setDefaultWorkspace`, `SetDefaultWorkspaceRequest`, `UserMe.Metadata.defaultWorkspaceId`.
+
 ## [1.10.1] - 2026-09-01
 
 ### Fixed
