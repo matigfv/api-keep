@@ -24,6 +24,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   read pushes it to identity (best-effort; a failure is logged and the local value is still
   returned). Onboarding also pushes the default it creates.
 - `IdentityClient.setDefaultWorkspace`, `SetDefaultWorkspaceRequest`, `UserMe.Metadata.defaultWorkspaceId`.
+- `SetDefaultWorkspaceRequest` (HTTP-only body towards api-identity) registered in `WebBindingRuntimeHints`
+  for the native image, pinned by `IdentityHttpRecordsNativeHintsTest`.
 
 ## [1.10.1] - 2026-09-01
 

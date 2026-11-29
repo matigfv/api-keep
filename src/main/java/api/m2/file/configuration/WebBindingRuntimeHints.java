@@ -1,5 +1,6 @@
 package api.m2.file.configuration;
 
+import api.m2.file.clients.identity.requests.SetDefaultWorkspaceRequest;
 import api.m2.file.clients.identity.response.WorkspaceInvitationDTO;
 import api.m2.file.events.InvitationAcceptedReceivedEvent;
 import api.m2.file.events.InvitationReceivedEvent;
@@ -31,6 +32,7 @@ public class WebBindingRuntimeHints implements RuntimeHintsRegistrar {
             InvitationAcceptedReceivedEvent.class,
             MemberRemovedReceivedEvent.class,
             UserFileShareEvent.class,
+            SetDefaultWorkspaceRequest.class,
     };
 
     @Override
