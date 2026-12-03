@@ -29,6 +29,7 @@ import api.m2.file.repository.FileRepository;
 import api.m2.file.repository.UserFileShareRepository;
 import api.m2.file.service.storage.StorageAdapter;
 import api.m2.file.service.workspace.WorkspaceService;
+import api.m2.file.service.api.ApiRegistry;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
@@ -73,15 +74,12 @@ public class FileService {
     private static final String CHECKSUM_ALGORITHM = "SHA-256";
     private static final int TRASH_RETENTION_DAYS = 1;
     private static final int DEFAULT_RECENT_LIMIT = 20;
-    // Content search is intentionally limited to plain-text and Markdown: their bytes ARE the
-    // searchable text already, no parsing needed. PDFs, images and other binary formats would
-    // need a heavy extraction library (e.g. Apache Tika) to pull searchable text out of them —
-    // explicitly out of scope for this home-lab-scale feature.
     private static final Set<String> TEXT_SEARCHABLE_EXTENSIONS = Set.of(".txt", ".md");
     private static final Set<SharePermission> READ_GRANTING_PERMISSIONS =
             EnumSet.of(SharePermission.READ, SharePermission.READ_WRITE);
     private static final Set<SharePermission> WRITE_GRANTING_PERMISSIONS =
             EnumSet.of(SharePermission.WRITE, SharePermission.READ_WRITE);
+    private static final String RESTRICTED_WRITER_APP = "eva-client";
     private static final Duration EXPIRING_SHARE_REMINDER_WINDOW = Duration.ofHours(24);
 
     private final FileRepository fileRepository;
@@ -97,24 +95,15 @@ public class FileService {
     private final FileActivityRepository fileActivityRepository;
     private final FileActivityMapper fileActivityMapper;
     private final FileActivityLogService fileActivityLogService;
+    private final ApiRegistry apiRegistry;
 
-    /**
-     * Native workspace membership is the normal path. When it fails, either of two fallbacks can
-     * still grant access to this exact operation:
-     *  - a caller from a different app (resolved from the JWT's app claim, not a client-supplied
-     *    header) if the file was explicitly shared with that app via {@link AppFileShare};
-     *  - a caller who is a person the file (or one of its ancestor folders) was shared with via
-     *    {@link UserFileShare}, and that grant hasn't expired.
-     * Neither fallback distinguishes "never shared" from "shared but expired/wrong permission" in
-     * its result — both just fall through to the same {@code PermissionDeniedException}, so a
-     * probing request can't tell the two apart.
-     */
     private void verifyAccess(FileEntity file, Long userId, Set<SharePermission> permissionsGrantingAccess) {
         try {
             workspaceService.verifyUserIsMemberOfWorkspace(file.getWorkspaceId(), userId);
         } catch (PermissionDeniedException nativeAccessDenied) {
             boolean hasAppShareAccess = sourceAppResolver.resolveCallingApp()
-                    .flatMap(callingApp -> appFileShareRepository.findByFileIdAndApiName(file.getId(), callingApp))
+                    .flatMap(apiRegistry::idOf)
+                    .flatMap(apiId -> appFileShareRepository.findByFileIdAndApiId(file.getId(), apiId))
                     .map(AppFileShare::getPermission)
                     .filter(permissionsGrantingAccess::contains)
                     .isPresent();
@@ -125,15 +114,6 @@ public class FileService {
         }
     }
 
-    /**
-     * Walks from {@code file} up through {@code parentId} (inclusive of {@code file} itself),
-     * checking each ancestor for a {@link UserFileShare} that grants {@code userId} one of
-     * {@code permissionsGrantingAccess} and hasn't expired. This is what makes sharing a folder
-     * cover everything inside it — including files added after the share was created, since
-     * nothing is precomputed, the walk just runs live against the tree as it currently is. A
-     * share found on one ancestor that's expired or the wrong permission doesn't stop the walk: a
-     * different ancestor further up could still grant access.
-     */
     private boolean hasUserShareAccess(FileEntity file, Long userId, Set<SharePermission> permissionsGrantingAccess) {
         LocalDateTime now = LocalDateTime.now();
         FileEntity current = file;
@@ -163,9 +143,6 @@ public class FileService {
         verifyAccess(file, userId, WRITE_GRANTING_PERMISSIONS);
     }
 
-    /** {@code fileRepository.findById(id).orElseThrow(...)} + {@link #verifyReadAccess} — this
-     * exact pair used to be copy-pasted at every read-only call site below, each with its own
-     * 404 message wording. */
     private FileEntity requireFileWithReadAccess(Long id, Long userId) {
         FileEntity file = fileRepository.findById(id)
                 .orElseThrow(() -> new EntityNotFoundException("No se encontró el archivo con id " + id));
@@ -173,8 +150,6 @@ public class FileService {
         return file;
     }
 
-    /** Same as {@link #requireFileWithReadAccess}, but for the mutating call sites that need
-     * {@link #verifyWriteAccess} instead. */
     private FileEntity requireFileWithWriteAccess(Long id, Long userId) {
         FileEntity file = fileRepository.findById(id)
                 .orElseThrow(() -> new EntityNotFoundException("No se encontró el archivo con id " + id));
@@ -199,7 +174,7 @@ public class FileService {
         var shareWithByFileId = appFileShareRepository.findByFileIdIn(allFileIds)
                 .stream()
                 .collect(Collectors.groupingBy(AppFileShare::getFileId,
-                        Collectors.mapping(AppFileShare::getApiName, Collectors.toList())));
+                        Collectors.mapping(apiRegistry::nameOf, Collectors.toList())));
 
         LocalDateTime activeCutoff = LocalDateTime.now();
         var sharedWithUserCountByFileId = userFileShareRepository.findByFileIdIn(allFileIds)
@@ -210,14 +185,6 @@ public class FileService {
         return fileDTOMapper.toFileDTO(root, childrenByParentId, shareWithByFileId, sharedWithUserCountByFileId);
     }
 
-    /**
-     * One nested {@link FileDTO} rooted at {@code id}, gated by {@link #verifyReadAccess} instead
-     * of workspace-membership-only — this is what lets a person who was shared a folder (but isn't
-     * a member of its workspace) browse into it in the app, not just download it as a zip. Reuses
-     * the same {@code childrenByParentId} map {@link #getPersonalFolder} builds for the whole
-     * workspace; the returned tree only ever follows {@code root}'s actual descendants, so a
-     * caller never sees siblings or anything else in the workspace they weren't granted.
-     */
     public FileDTO getSubtree(Long id) {
         FileEntity root = requireFileWithReadAccess(id, userService.getMe().id());
 
@@ -225,8 +192,6 @@ public class FileService {
         return fileDTOMapper.toFileDTO(root, childrenByParentId, Map.of());
     }
 
-    /** Total bytes currently used by the workspace (non-deleted files) against the configured
-     * quota — the contract other apps/fe-keep rely on to render a usage indicator. */
     public WorkspaceUsageResponse getWorkspaceUsage(Long workspaceId) {
         var owner = userService.getMe();
         workspaceService.verifyUserIsMemberOfWorkspace(workspaceId, owner.id());
@@ -269,8 +234,6 @@ public class FileService {
             throw new EntityNotFoundException("El archivo no existe en el disco: " + location);
         }
 
-        // Solo en descarga/apertura real (no en el listado del árbol) — así "Recientes" refleja
-        // acceso genuino y no cualquier archivo que simplemente aparece en pantalla.
         file.setLastAccessedAt(LocalDateTime.now());
         fileRepository.save(file);
 
@@ -285,14 +248,6 @@ public class FileService {
                 .build();
     }
 
-    /**
-     * The disk still holds a trashed file's bytes until {@link #purgeExpiredTrash()} sweeps it up
-     * (or a user purges it early via {@link #purgeNode(Long)}) — the domain's source of truth for
-     * "does this file still exist" is {@code deletedAt} in the DB, not disk presence. Without this,
-     * zipping a folder in that window silently included anything sitting in the trash underneath
-     * it. Computed from the same non-deleted pool {@link #getPersonalFolder} uses, so a trashed
-     * subfolder (and everything under it) is excluded the same way it would be from the tree.
-     */
     private DownloadableFile downloadFolder(FileEntity folder, Path location) {
         if (!storageAdapter.isDirectory(location.toString())) {
             throw new EntityNotFoundException("La carpeta no existe en el disco: " + location);
@@ -331,8 +286,6 @@ public class FileService {
         }
     }
 
-    /** Best-effort cleanup of a just-written file that turned out to be a duplicate — logs and
-     * moves on rather than masking the real (duplicate-content) error with an I/O one. */
     private void deleteQuietly(Path path) {
         try {
             storageAdapter.deleteIfExists(path.toString());
@@ -350,15 +303,13 @@ public class FileService {
         validateWorkspaceQuota(workspaceId, file.getSize());
 
         FileEntity parent = resolveParent(workspaceId, parentId, owner);
+        verifyRestrictedAppCanWriteIn(parent.getId());
         Path targetDirectory = Path.of(parent.getLocation());
 
         String originalFilename = Path.of(Objects.requireNonNull(file.getOriginalFilename())).getFileName().toString();
         String filename = capitalize(originalFilename);
         Path target = validateWithinBasePath(targetDirectory.resolve(filename));
 
-        // storeNew() makes the existence check and the write a single atomic storage operation —
-        // two concurrent uploads of the same name can no longer both pass a separate exists()
-        // check and then race each other into overwriting one another.
         MessageDigest digest = newChecksumDigest();
         try (var input = new DigestInputStream(file.getInputStream(), digest)) {
             storageAdapter.storeNew(target.toString(), input);
@@ -411,8 +362,6 @@ public class FileService {
         return Character.toUpperCase(lower.charAt(0)) + lower.substring(1);
     }
 
-    /** Extracts plain-text content for search when {@code filename} is .txt/.md, {@code null}
-     * otherwise. See {@link #TEXT_SEARCHABLE_EXTENSIONS} for the scope decision. */
     private String extractSearchableContent(MultipartFile file, String filename) {
         String lowerName = filename.toLowerCase(Locale.ROOT);
         boolean isTextSearchable = TEXT_SEARCHABLE_EXTENSIONS.stream().anyMatch(lowerName::endsWith);
@@ -456,6 +405,7 @@ public class FileService {
         workspaceService.verifyUserIsMemberOfWorkspace(workspaceId, owner.id());
 
         FileEntity parent = resolveParent(workspaceId, parentId, owner);
+        verifyRestrictedAppCanWriteIn(parent.getId());
         String folderName = Path.of(name).getFileName().toString();
         Path target = validateWithinBasePath(Path.of(parent.getLocation()).resolve(folderName));
 
@@ -491,6 +441,7 @@ public class FileService {
     public FileDTO renameNode(Long id, String name) {
         var actor = userService.getMe();
         FileEntity entity = requireFileWithWriteAccess(id, actor.id());
+        verifyRestrictedAppCanWriteIn(entity.getParentId());
 
         if (entity.getParentId() == null) {
             throw new BusinessException("No se puede renombrar la carpeta raíz");
@@ -529,15 +480,11 @@ public class FileService {
         return response;
     }
 
-    /**
-     * Soft-delete: moves the node (and, for a folder, its whole subtree) to the trash instead of
-     * touching disk. Nothing is actually removed until {@link #purgeExpiredTrash()} sweeps it up
-     * after {@value #TRASH_RETENTION_DAYS} day(s) — see {@link #restoreNode(Long)} to undo this.
-     */
     @Transactional(rollbackFor = Exception.class)
     public void deleteNode(Long id) {
         var actor = userService.getMe();
         FileEntity entity = requireFileWithWriteAccess(id, actor.id());
+        verifyRestrictedAppCanWriteIn(entity.getParentId());
 
         if (entity.getParentId() == null) {
             throw new BusinessException("No se puede eliminar la carpeta raíz");
@@ -557,12 +504,11 @@ public class FileService {
                 entity.getName(), actor.id(), actor.email(), null);
     }
 
-    /** Undoes {@link #deleteNode(Long)}: clears deletedAt on the node and whatever was trashed
-     * alongside it, restoring the whole subtree together. */
     @Transactional(rollbackFor = Exception.class)
     public FileDTO restoreNode(Long id) {
         var actor = userService.getMe();
         FileEntity entity = requireFileWithWriteAccess(id, actor.id());
+        verifyRestrictedAppCanWriteIn(entity.getParentId());
 
         if (entity.getDeletedAt() == null) {
             throw new BusinessException("El archivo no está en la papelera");
@@ -579,18 +525,11 @@ public class FileService {
         return response;
     }
 
-    /**
-     * Permanently deletes a single trashed node (and its whole subtree, for a folder) right now,
-     * instead of waiting for the {@value #TRASH_RETENTION_DAYS}-day {@link #purgeExpiredTrash()}
-     * sweep — previously the only ways out of the papelera were {@link #restoreNode(Long)} or that
-     * automatic sweep, so there was no lever to reclaim disk space on demand. Unlike the scheduled
-     * sweep, a disk failure here aborts the whole operation instead of being silently skipped and
-     * retried next run — this is a foreground user action, so the caller should see the error.
-     */
     @Transactional(rollbackFor = Exception.class)
     public void purgeNode(Long id) {
         var actor = userService.getMe();
         FileEntity entity = requireFileWithWriteAccess(id, actor.id());
+        verifyRestrictedAppCanWriteIn(entity.getParentId());
 
         if (entity.getDeletedAt() == null) {
             throw new BusinessException("El archivo no está en la papelera");
@@ -622,12 +561,6 @@ public class FileService {
         return toResponseNodes(fileRepository.findByWorkspaceIdAndDeletedAtIsNotNull(workspaceId));
     }
 
-    /**
-     * Sweeps anything trashed more than {@value #TRASH_RETENTION_DAYS} day(s) ago and actually
-     * removes it — disk first (deepest paths first, so a folder only comes off once it's empty),
-     * then the DB row, one node at a time so a disk failure on one item doesn't lose track of the
-     * rest: it's just retried on the next run instead of being deleted from the DB regardless.
-     */
     @Scheduled(fixedRate = 1, timeUnit = TimeUnit.HOURS)
     @Transactional(rollbackFor = Exception.class)
     public void purgeExpiredTrash() {
@@ -652,8 +585,6 @@ public class FileService {
         }
     }
 
-    /** Non-expired shares only — the count the owner's card UI shows should mean "this many
-     * people can currently see it," not include grants that lapsed but weren't purged yet. */
     private int activeUserShareCount(Long fileId) {
         LocalDateTime now = LocalDateTime.now();
         return (int) userFileShareRepository.findByFileId(fileId).stream()
@@ -661,9 +592,6 @@ public class FileService {
                 .count();
     }
 
-    /** Sweeps user-file-shares whose expiration has passed — same cadence as
-     * {@link #purgeExpiredTrash()}. Unlike trash there's no disk state to clean up, just DB rows,
-     * so this is a straight batch delete. */
     @Scheduled(fixedRate = 1, timeUnit = TimeUnit.HOURS)
     @Transactional(rollbackFor = Exception.class)
     public void purgeExpiredUserShares() {
@@ -675,10 +603,6 @@ public class FileService {
         userFileShareRepository.deleteAll(expired);
     }
 
-    /** Avisa un día antes de que un share por vencer expire — sin esto, ni el dueño ni el
-     * destinatario se enteraban hasta que {@link #purgeExpiredUserShares()} ya había revocado el
-     * acceso. Misma cadencia horaria que la purga; {@code expiryReminderSentAt} evita mandar el
-     * aviso más de una vez por share aunque el job corra varias veces dentro de la ventana. */
     @Scheduled(fixedRate = 1, timeUnit = TimeUnit.HOURS)
     @Transactional(rollbackFor = Exception.class)
     public void sendExpiringShareReminders() {
@@ -703,6 +627,7 @@ public class FileService {
     public FileDTO moveNode(Long id, Long newParentId) {
         var owner = userService.getMe();
         FileEntity entity = requireFileWithWriteAccess(id, owner.id());
+        verifyRestrictedAppCanWriteIn(entity.getParentId());
 
         if (entity.getParentId() == null) {
             throw new BusinessException("No se puede mover la carpeta raíz");
@@ -715,11 +640,8 @@ public class FileService {
         Map<Long, List<FileEntity>> childrenByParentId = childrenByParentId(entity.getWorkspaceId());
 
         FileEntity newParent = resolveParent(entity.getWorkspaceId(), newParentId, owner);
-        // resolveParent solo valida que el destino pertenezca al mismo workspace del archivo, no
-        // que el caller tenga acceso a esa carpeta puntual — sin este chequeo, alguien con un
-        // UserFileShare de escritura sobre un solo archivo podía reubicarlo en cualquier carpeta
-        // del workspace, incluidas las que nunca le compartieron.
         verifyWriteAccess(newParent, owner.id());
+        verifyRestrictedAppCanWriteIn(newParent.getId());
 
         if (newParent.getId().equals(entity.getId())
                 || isDescendant(entity.getId(), newParent.getId(), childrenByParentId)) {
@@ -800,9 +722,6 @@ public class FileService {
                 .collect(Collectors.groupingBy(FileEntity::getParentId));
     }
 
-    /** The node plus every descendant found within {@code pool} — used to cascade a trash/restore
-     * to a whole folder at once, since a folder and its children always move through the trash
-     * together. */
     private List<FileEntity> collectSubtree(FileEntity root, List<FileEntity> pool) {
         Map<Long, List<FileEntity>> childrenByParentId = groupByParentId(pool);
         List<FileEntity> subtree = new ArrayList<>();
@@ -835,12 +754,6 @@ public class FileService {
                 .build();
     }
 
-    /**
-     * Same batching {@link #getPersonalFolder(Long)} already does for the whole tree, extracted so
-     * any flat listing endpoint (favorites, recent, trash — previously each ran one
-     * {@code activeUserShareCount} query per file via {@link #toResponseNode(FileEntity)}, an N+1
-     * on every one of them) can map its results without a per-row round trip.
-     */
     private List<FileDTO> toResponseNodes(List<FileEntity> entities) {
         List<Long> fileIds = entities.stream().map(FileEntity::getId).toList();
         LocalDateTime activeCutoff = LocalDateTime.now();
@@ -854,13 +767,6 @@ public class FileService {
                 .toList();
     }
 
-    /**
-     * Case-insensitive name/content search scoped to a workspace — backed by an indexed SQL
-     * {@code LIKE} ({@link FileRepository#searchByWorkspaceIdAndQuery}), the right tool at this
-     * data scale (a personal home-lab file store) rather than an in-memory tree walk or a
-     * search-engine-grade index. Content matching only ever applies to .txt/.md files (see
-     * {@link #TEXT_SEARCHABLE_EXTENSIONS}); everything else is matched by name alone.
-     */
     public List<FileSearchResult> searchFiles(Long workspaceId, String query) {
         var owner = userService.getMe();
         workspaceService.verifyUserIsMemberOfWorkspace(workspaceId, owner.id());
@@ -883,10 +789,6 @@ public class FileService {
                 .toList();
     }
 
-    /**
-     * Fetches only the ancestor chain of the given nodes, level by level, instead of loading the
-     * whole workspace tree — bounded by tree depth rather than total file count.
-     */
     private Map<Long, FileEntity> loadAncestors(List<FileEntity> nodes) {
         Map<Long, FileEntity> byId = new HashMap<>();
         Set<Long> pendingIds = nodes.stream()
@@ -934,9 +836,6 @@ public class FileService {
         return toResponseNode(entity);
     }
 
-    /** Color/icon are display-only, so no validation against a palette/icon set here — that's a
-     * client-side concern, same as free-form names. Folder-only: files have nothing to show them
-     * on in the UI, so allowing it there would just be silently-ignored dead state. */
     @Transactional(rollbackFor = Exception.class)
     public FileDTO setFolderCustomization(Long id, String color, String icon) {
         FileEntity entity = requireFileWithWriteAccess(id, userService.getMe().id());
@@ -960,8 +859,6 @@ public class FileService {
         return toResponseNodes(fileRepository.findByWorkspaceIdAndDeletedAtIsNullAndFavoriteTrue(workspaceId));
     }
 
-    /** Files ordered by most-recently-accessed first, excluding anything never actually opened
-     * (see {@link #downloadFile(Long)} for where lastAccessedAt is set). */
     public List<FileDTO> listRecent(Long workspaceId, Integer limit) {
         var owner = userService.getMe();
         workspaceService.verifyUserIsMemberOfWorkspace(workspaceId, owner.id());
@@ -971,10 +868,6 @@ public class FileService {
                 .findByWorkspaceIdAndDeletedAtIsNullAndLastAccessedAtIsNotNullOrderByLastAccessedAtDesc(workspaceId, pageable));
     }
 
-    /** Files/folders another person shared with the calling user, excluding anything expired —
-     * this is how a recipient discovers shared content in the first place, since they're not a
-     * workspace member and can't see the normal tree. Mirrors {@link #listFavorites(Long)}'s
-     * shape (a flat list via {@link #toResponseNode}), just scoped by grant instead of workspace. */
     public List<FileDTO> listSharedWithMe() {
         Long userId = userService.getMe().id();
         List<UserFileShare> activeShares = userFileShareRepository.findActiveBySharedWithUserId(userId, LocalDateTime.now());
@@ -986,10 +879,6 @@ public class FileService {
                 .toList();
     }
 
-    /** Timeline for one file/folder — who uploaded, renamed, moved, deleted, restored, or
-     * (un)shared it, most recent first. Gated the same as viewing the file itself: activity
-     * reveals who has interacted with it, so it shouldn't be visible to anyone who couldn't
-     * already read the file. */
     public List<FileActivityResponse> getActivity(Long id) {
         requireFileWithReadAccess(id, userService.getMe().id());
 
@@ -1007,6 +896,24 @@ public class FileService {
         }
 
         return normalized;
+    }
+
+    private void verifyRestrictedAppCanWriteIn(Long folderId) {
+        if (sourceAppResolver.resolveCallingApp().filter(RESTRICTED_WRITER_APP::equals).isEmpty()) {
+            return;
+        }
+        Long restrictedApiId = apiRegistry.idOf(RESTRICTED_WRITER_APP).orElse(null);
+        Long currentId = restrictedApiId == null ? null : folderId;
+        while (currentId != null) {
+            if (appFileShareRepository.findByFileIdAndApiId(currentId, restrictedApiId)
+                    .map(AppFileShare::getPermission)
+                    .filter(WRITE_GRANTING_PERMISSIONS::contains)
+                    .isPresent()) {
+                return;
+            }
+            currentId = fileRepository.findById(currentId).map(FileEntity::getParentId).orElse(null);
+        }
+        throw new PermissionDeniedException("Eva solo puede escribir en las carpetas compartidas con ella");
     }
 
     private FileEntity resolveParent(Long workspaceId, Long parentId, UserMe owner) {

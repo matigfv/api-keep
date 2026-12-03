@@ -48,9 +48,6 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/** Covers the file/folder activity log: FileActivityLogService.record persisting a row, each
- * mutation site (upload/rename/move/delete/restore) recording the right action, and getActivity
- * being gated the same as reading the file itself. */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
 class FileActivityLoggingTest {
@@ -97,7 +94,7 @@ class FileActivityLoggingTest {
                 eventPublisher,
                 fileActivityRepository,
                 fileActivityMapper,
-                fileActivityLogService);
+                fileActivityLogService, org.mockito.Mockito.mock(api.m2.file.service.api.ApiRegistry.class));
         when(userService.getMe()).thenReturn(new UserMe(1L, "user@example.com", "Nombre", "Apellido", "PERSONAL", null));
         doNothing().when(workspaceService).verifyUserIsMemberOfWorkspace(anyLong(), anyLong());
     }

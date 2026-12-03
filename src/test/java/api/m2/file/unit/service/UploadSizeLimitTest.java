@@ -40,15 +40,6 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.when;
 
-/**
- * El límite de tamaño de subida solía estar hardcodeado a 50MB en FileService mientras
- * application.yaml permitía hasta 500MB a nivel servlet — un upload de, digamos, 200MB pasaba el
- * servlet entero antes de ser rechazado acá. Ahora ambos vienen de la misma property
- * (app.storage.max-file-size); este test usa un límite chico a propósito para probar la
- * validación sin tener que armar un archivo real de 50MB.
- * Lenient porque el test de "rechaza" nunca llega a usar la mayoría de los stubs de setUp() —
- * la validación de tamaño corta la ejecución en la primera línea de uploadFile.
- */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
 class UploadSizeLimitTest {
@@ -95,7 +86,7 @@ class UploadSizeLimitTest {
                 eventPublisher,
                 fileActivityRepository,
                 fileActivityMapper,
-                fileActivityLogService);
+                fileActivityLogService, org.mockito.Mockito.mock(api.m2.file.service.api.ApiRegistry.class));
         when(userService.getMe()).thenReturn(new UserMe(1L, "user@example.com", "Nombre", "Apellido", "PERSONAL", null));
         doNothing().when(workspaceService).verifyUserIsMemberOfWorkspace(anyLong(), anyLong());
 
@@ -121,9 +112,6 @@ class UploadSizeLimitTest {
 
     @Test
     void uploadFile_allowsFilesAtOrUnderTheConfiguredLimit() {
-        // Exactamente 10 bytes: el límite es inclusivo (rechaza estrictamente más grande, no
-        // igual), así que esto tiene que subir sin problema — sirve para probar que el chequeo
-        // no está apagando uploads legítimos por un off-by-one.
         var atLimit = new MockMultipartFile("file", "justo.txt", "text/plain", "1234567890".getBytes());
 
         var result = fileService.uploadFile(5L, null, atLimit);

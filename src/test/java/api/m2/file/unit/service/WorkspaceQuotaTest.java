@@ -43,11 +43,6 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * Covers the per-workspace storage quota: uploadFile rejects once currentUsage + incoming size
- * would exceed app.storage.workspace-quota, and getWorkspaceUsage reports the same two numbers
- * (usedBytes/quotaBytes) that fe-keep's usage indicator relies on.
- */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
 class WorkspaceQuotaTest {
@@ -94,7 +89,7 @@ class WorkspaceQuotaTest {
                 eventPublisher,
                 fileActivityRepository,
                 fileActivityMapper,
-                fileActivityLogService);
+                fileActivityLogService, org.mockito.Mockito.mock(api.m2.file.service.api.ApiRegistry.class));
         when(userService.getMe()).thenReturn(new UserMe(1L, "user@example.com", "Nombre", "Apellido", "PERSONAL", null));
         doNothing().when(workspaceService).verifyUserIsMemberOfWorkspace(anyLong(), anyLong());
 

@@ -43,22 +43,19 @@ import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.when;
 
-/**
- * Covers the access gate added to FileService: native workspace membership is the normal path,
- * and a caller from a different app (resolved from the JWT's app claim) can only reach a file
- * through an explicit AppFileShare grant at the required permission level. Before this, the
- * permission column was stored but nothing ever checked it.
- */
 @ExtendWith(MockitoExtension.class)
 class FileServiceAccessTest {
 
     private static final String CALLING_APP = "api-movements";
 
+    @Mock
+    api.m2.file.service.api.ApiRegistry apiRegistry;
     @Mock
     FileRepository fileRepository;
     @Mock
@@ -101,13 +98,53 @@ class FileServiceAccessTest {
                 eventPublisher,
                 fileActivityRepository,
                 fileActivityMapper,
-                fileActivityLogService);
+                fileActivityLogService, apiRegistry);
+        org.mockito.Mockito.lenient().when(apiRegistry.idOf(CALLING_APP)).thenReturn(Optional.of(10L));
+        org.mockito.Mockito.lenient().when(apiRegistry.idOf("eva-client")).thenReturn(Optional.of(20L));
         when(userService.getMe()).thenReturn(new UserMe(1L, "user@example.com", "Nombre", "Apellido", "PERSONAL", null));
     }
 
     @AfterEach
     void tearDown() {
         SecurityContextHolder.clearContext();
+    }
+
+    @Test
+    void createFolder_deniesEvaOutsideSharedFoldersEvenForMembers() {
+        FileEntity parent = folder(2L, null);
+        when(fileRepository.findById(2L)).thenReturn(Optional.of(parent));
+        doNothing().when(workspaceService).verifyUserIsMemberOfWorkspace(5L, 1L);
+        when(appFileShareRepository.findByFileIdAndApiId(2L, 20L)).thenReturn(Optional.empty());
+        authenticateAsClient("eva-client");
+
+        assertThatThrownBy(() -> fileService.createFolder(5L, 2L, "nueva"))
+                .isInstanceOf(PermissionDeniedException.class);
+        assertThat(tempDir.resolve("nueva")).doesNotExist();
+    }
+
+    @Test
+    void createFolder_allowsEvaBelowASharedFolder() {
+        FileEntity child = folder(3L, 2L);
+        when(fileRepository.findById(3L)).thenReturn(Optional.of(child));
+        doNothing().when(workspaceService).verifyUserIsMemberOfWorkspace(5L, 1L);
+        when(appFileShareRepository.findByFileIdAndApiId(3L, 20L)).thenReturn(Optional.empty());
+        when(appFileShareRepository.findByFileIdAndApiId(2L, 20L)).thenReturn(Optional.of(
+                AppFileShare.builder().fileId(2L).apiName("eva-client").permission(SharePermission.WRITE).build()));
+        authenticateAsClient("eva-client");
+        when(fileRepository.save(any(FileEntity.class))).thenAnswer(invocation -> {
+            FileEntity saved = invocation.getArgument(0);
+            saved.setId(4L);
+            return saved;
+        });
+
+        fileService.createFolder(5L, 3L, "nueva");
+
+        assertThat(tempDir.resolve("nueva")).isDirectory();
+    }
+
+    private FileEntity folder(Long id, Long parentId) {
+        return FileEntity.builder().id(id).parentId(parentId).workspaceId(5L).name("f" + id)
+                .type(FileType.FOLDER).location(tempDir.toString()).build();
     }
 
     @Test
@@ -126,7 +163,7 @@ class FileServiceAccessTest {
         FileEntity file = fileAt("doc.txt");
         when(fileRepository.findById(1L)).thenReturn(Optional.of(file));
         denyNativeMembership();
-        when(appFileShareRepository.findByFileIdAndApiName(1L, CALLING_APP)).thenReturn(Optional.empty());
+        when(appFileShareRepository.findByFileIdAndApiId(1L, 10L)).thenReturn(Optional.empty());
         authenticateAsClient(CALLING_APP);
 
         assertThatThrownBy(() -> fileService.downloadFile(1L))
@@ -138,7 +175,7 @@ class FileServiceAccessTest {
         FileEntity file = fileAt("doc.txt");
         when(fileRepository.findById(1L)).thenReturn(Optional.of(file));
         denyNativeMembership();
-        when(appFileShareRepository.findByFileIdAndApiName(1L, CALLING_APP))
+        when(appFileShareRepository.findByFileIdAndApiId(1L, 10L))
                 .thenReturn(Optional.of(shareWith(SharePermission.WRITE)));
         authenticateAsClient(CALLING_APP);
 
@@ -151,7 +188,7 @@ class FileServiceAccessTest {
         FileEntity file = fileAt("doc.txt");
         when(fileRepository.findById(1L)).thenReturn(Optional.of(file));
         denyNativeMembership();
-        when(appFileShareRepository.findByFileIdAndApiName(1L, CALLING_APP))
+        when(appFileShareRepository.findByFileIdAndApiId(1L, 10L))
                 .thenReturn(Optional.of(shareWith(SharePermission.READ)));
         authenticateAsClient(CALLING_APP);
 
@@ -165,7 +202,7 @@ class FileServiceAccessTest {
         FileEntity file = fileAt("doc.txt");
         when(fileRepository.findById(1L)).thenReturn(Optional.of(file));
         denyNativeMembership();
-        when(appFileShareRepository.findByFileIdAndApiName(1L, CALLING_APP))
+        when(appFileShareRepository.findByFileIdAndApiId(1L, 10L))
                 .thenReturn(Optional.of(shareWith(SharePermission.READ)));
         authenticateAsClient(CALLING_APP);
 
@@ -179,14 +216,12 @@ class FileServiceAccessTest {
         FileEntity file = fileAt("doc.txt");
         when(fileRepository.findById(1L)).thenReturn(Optional.of(file));
         denyNativeMembership();
-        when(appFileShareRepository.findByFileIdAndApiName(1L, CALLING_APP))
+        when(appFileShareRepository.findByFileIdAndApiId(1L, 10L))
                 .thenReturn(Optional.of(shareWith(SharePermission.READ_WRITE)));
         authenticateAsClient(CALLING_APP);
 
         fileService.deleteNode(1L);
 
-        // Soft-delete: the file is trashed (marked, hidden from the tree) but stays on disk until
-        // the retention window passes.
         assertThat(file.getDeletedAt()).isNotNull();
         assertThat(Files.exists(Path.of(file.getLocation()))).isTrue();
     }
@@ -243,10 +278,7 @@ class FileServiceAccessTest {
 
     @Test
     void downloadFile_cascadesAccessFromASharedAncestorFolderToAFileInsideIt() {
-        // file (id=1) has no share of its own; its parent folder (id=2) does — access must walk
-        // up from the file to find it. This is the mechanism that lets sharing a folder cover
-        // everything inside it, including files added to it after the share was created.
-        FileEntity file = fileAt("doc.txt"); // parentId = 2
+        FileEntity file = fileAt("doc.txt");
         FileEntity parentFolder = FileEntity.builder()
                 .id(2L).workspaceId(5L).parentId(null).name("Carpeta").type(FileType.FOLDER).build();
         when(fileRepository.findById(1L)).thenReturn(Optional.of(file));
@@ -263,7 +295,7 @@ class FileServiceAccessTest {
 
     @Test
     void downloadFile_deniesAccessWhenNeitherTheFileNorAnyAncestorFolderIsShared() {
-        FileEntity file = fileAt("doc.txt"); // parentId = 2
+        FileEntity file = fileAt("doc.txt");
         FileEntity parentFolder = FileEntity.builder()
                 .id(2L).workspaceId(5L).parentId(null).name("Carpeta").type(FileType.FOLDER).build();
         when(fileRepository.findById(1L)).thenReturn(Optional.of(file));
@@ -278,10 +310,7 @@ class FileServiceAccessTest {
 
     @Test
     void moveNode_deniesMovingToAFolderTheUserHasNoAccessTo() {
-        // The file itself is shared with WRITE, but the destination folder was never shared with
-        // this user — resolveParent only checks the destination belongs to the same workspace, so
-        // without an explicit access check on newParent this move would otherwise succeed.
-        FileEntity file = fileAt("doc.txt"); // workspaceId=5, parentId=2
+        FileEntity file = fileAt("doc.txt");
         FileEntity destinationFolder = FileEntity.builder()
                 .id(3L).workspaceId(5L).parentId(null).name("Otra carpeta").type(FileType.FOLDER)
                 .location(tempDir.resolve("otra-carpeta").toString()).build();
@@ -299,7 +328,7 @@ class FileServiceAccessTest {
 
     @Test
     void moveNode_allowsMovingToAFolderTheUserHasWriteAccessTo() throws IOException {
-        FileEntity file = fileAt("doc.txt"); // workspaceId=5, parentId=2
+        FileEntity file = fileAt("doc.txt");
         Path destinationPath = tempDir.resolve("otra-carpeta");
         Files.createDirectory(destinationPath);
         FileEntity destinationFolder = FileEntity.builder()

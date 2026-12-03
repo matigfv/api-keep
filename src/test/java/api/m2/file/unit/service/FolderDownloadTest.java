@@ -43,8 +43,6 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.when;
 
-/** Covers the zip-download fix: the disk still holds a trashed file's bytes until it's purged,
- * but a zip of the folder above it should reflect the DB (deletedAt), not the disk. */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
 class FolderDownloadTest {
@@ -91,7 +89,7 @@ class FolderDownloadTest {
                 eventPublisher,
                 fileActivityRepository,
                 fileActivityMapper,
-                fileActivityLogService);
+                fileActivityLogService, org.mockito.Mockito.mock(api.m2.file.service.api.ApiRegistry.class));
         when(userService.getMe()).thenReturn(new UserMe(1L, "user@example.com", "Nombre", "Apellido", "PERSONAL", null));
         doNothing().when(workspaceService).verifyUserIsMemberOfWorkspace(anyLong(), anyLong());
     }
@@ -103,7 +101,6 @@ class FolderDownloadTest {
         Path keptPath = folderPath.resolve("kept.txt");
         Files.writeString(keptPath, "vivo");
         Path trashedPath = folderPath.resolve("trashed.txt");
-        // Todavía en disco: el barrido de purga recién lo borra a las 24hs.
         Files.writeString(trashedPath, "en la papelera");
 
         FileEntity folder = FileEntity.builder()
@@ -117,7 +114,6 @@ class FolderDownloadTest {
                 .location(trashedPath.toString()).deletedAt(LocalDateTime.now()).build();
 
         when(fileRepository.findById(1L)).thenReturn(Optional.of(folder));
-        // findByWorkspaceIdAndDeletedAtIsNull ya excluye lo trasheado, tal como hace getPersonalFolder.
         when(fileRepository.findByWorkspaceIdAndDeletedAtIsNull(5L)).thenReturn(List.of(folder, kept));
 
         var result = fileService.downloadFile(1L);

@@ -46,8 +46,6 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/** Covers "shared with me" (how a recipient discovers what was shared with them) and the
- * scheduled purge of expired user-file-shares. */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
 class UserFileShareListingTest {
@@ -94,7 +92,7 @@ class UserFileShareListingTest {
                 eventPublisher,
                 fileActivityRepository,
                 fileActivityMapper,
-                fileActivityLogService);
+                fileActivityLogService, org.mockito.Mockito.mock(api.m2.file.service.api.ApiRegistry.class));
         when(userService.getMe()).thenReturn(new UserMe(1L, "user@example.com", "Nombre", "Apellido", "PERSONAL", null));
     }
 
@@ -120,8 +118,6 @@ class UserFileShareListingTest {
 
         fileService.listSharedWithMe();
 
-        // The repository query itself (findActiveBySharedWithUserId, not a plain findBySharedWithUserId)
-        // is what excludes expired grants — nothing to filter again on this side.
         verify(userFileShareRepository, never()).findByFileId(anyLong());
     }
 

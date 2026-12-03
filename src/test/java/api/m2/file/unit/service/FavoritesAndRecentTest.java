@@ -49,11 +49,6 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * Covers the favorite toggle, the favorites listing, and the "recently accessed" listing —
- * including that downloadFile is what actually stamps lastAccessedAt (not tree listing), so
- * "Recientes" only ever shows genuinely opened files.
- */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
 class FavoritesAndRecentTest {
@@ -100,7 +95,7 @@ class FavoritesAndRecentTest {
                 eventPublisher,
                 fileActivityRepository,
                 fileActivityMapper,
-                fileActivityLogService);
+                fileActivityLogService, org.mockito.Mockito.mock(api.m2.file.service.api.ApiRegistry.class));
         when(userService.getMe()).thenReturn(new UserMe(1L, "user@example.com", "Nombre", "Apellido", "PERSONAL", null));
         doNothing().when(workspaceService).verifyUserIsMemberOfWorkspace(anyLong(), anyLong());
     }
@@ -185,8 +180,6 @@ class FavoritesAndRecentTest {
         recent.setLastAccessedAt(LocalDateTime.now());
         FileEntity older = fileAt(2L, "viejo.txt");
         older.setLastAccessedAt(LocalDateTime.now().minusDays(1));
-        // El orden real (desc por lastAccessedAt) lo garantiza la query derivada de Spring Data;
-        // acá se confirma que el service delega en ella y mapea el resultado tal cual viene.
         when(fileRepository.findByWorkspaceIdAndDeletedAtIsNullAndLastAccessedAtIsNotNullOrderByLastAccessedAtDesc(
                 eq(5L), any(Pageable.class))).thenReturn(List.of(recent, older));
 
@@ -197,9 +190,6 @@ class FavoritesAndRecentTest {
 
     @Test
     void listRecent_excludesFilesNeverAccessed() {
-        // findByWorkspaceIdAndDeletedAtIsNullAndLastAccessedAtIsNotNullOrderByLastAccessedAtDesc
-        // is the contract that excludes null lastAccessedAt — a never-opened file simply never
-        // reaches the service because the repository already filters it out.
         when(fileRepository.findByWorkspaceIdAndDeletedAtIsNullAndLastAccessedAtIsNotNullOrderByLastAccessedAtDesc(
                 eq(5L), any(Pageable.class))).thenReturn(List.of());
 

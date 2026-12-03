@@ -24,7 +24,7 @@ import java.time.LocalDateTime;
 @Table(
         name = "app_file_shares",
         uniqueConstraints = {
-                @UniqueConstraint(columnNames = {"file_id", "api_name"})
+                @UniqueConstraint(columnNames = {"file_id", "api_id"})
         }
 )
 @Getter
@@ -41,7 +41,10 @@ public class AppFileShare {
     @Column(name = "file_id", nullable = false)
     private Long fileId;
 
-    @Column(name = "api_name", nullable = false, length = 100)
+    @Column(name = "api_id")
+    private Long apiId;
+
+    @Column(name = "api_name", length = 100)
     private String apiName;
 
     @Enumerated(EnumType.STRING)

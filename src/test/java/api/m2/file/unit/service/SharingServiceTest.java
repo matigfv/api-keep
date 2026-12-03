@@ -8,7 +8,7 @@ import api.m2.file.enums.FileType;
 import api.m2.file.enums.SharePermission;
 import api.m2.file.exceptions.EntityAlreadyExistsException;
 import api.m2.file.exceptions.EntityNotFoundException;
-import api.m2.file.mappers.AppFileShareMapper;
+import api.m2.file.service.api.ApiRegistry;
 import api.m2.file.record.CreateFileShareRequest;
 import api.m2.file.record.FileShareResponse;
 import api.m2.file.repository.AppFileShareRepository;
@@ -50,7 +50,7 @@ class SharingServiceTest {
     @Mock
     WorkspaceService workspaceService;
     @Mock
-    AppFileShareMapper appFileShareMapper;
+    ApiRegistry apiRegistry;
     @Mock
     FileShareEventPublisher fileShareEventPublisher;
     @Mock
@@ -65,23 +65,19 @@ class SharingServiceTest {
     void setUp() {
         sharingService = new SharingService(
                 fileShareRepository, new FileMembershipGuard(fileRepository, workspaceService), userService,
-                appFileShareMapper, fileShareEventPublisher, fileActivityLogService);
-        // lenient: algunos tests (ej. revokeShare cuando el share/archivo no existe) tiran antes
-        // de llegar al chequeo de membresía, así que nunca invocan getMe() — sin esto, el strict
-        // stubbing de Mockito los marca como UnnecessaryStubbingException.
+                apiRegistry, fileShareEventPublisher, fileActivityLogService,
+                fileRepository, workspaceService);
         lenient().when(userService.getMe()).thenReturn(owner);
+        lenient().when(apiRegistry.idOf("api-movements")).thenReturn(Optional.of(10L));
+        lenient().when(apiRegistry.idOf("eva-client")).thenReturn(Optional.of(20L));
+        lenient().when(apiRegistry.nameOf(any(AppFileShare.class))).thenReturn("api-movements");
     }
 
     @Test
     void shareFile_savesTheGrantAfterVerifyingMembership() {
         var request = new CreateFileShareRequest(1L, "api-movements", SharePermission.READ);
         when(fileRepository.findById(1L)).thenReturn(Optional.of(file));
-        when(fileShareRepository.existsByFileIdAndApiName(1L, "api-movements")).thenReturn(false);
-        when(appFileShareMapper.toResponse(any(AppFileShare.class))).thenAnswer(invocation -> {
-            AppFileShare share = invocation.getArgument(0);
-            return FileShareResponse.builder().id(share.getId()).fileId(share.getFileId())
-                    .apiName(share.getApiName()).permission(share.getPermission()).build();
-        });
+        when(fileShareRepository.existsByFileIdAndApiId(1L, 10L)).thenReturn(false);
 
         FileShareResponse response = sharingService.shareFile(request);
 
@@ -99,7 +95,7 @@ class SharingServiceTest {
     void shareFile_rejectsADuplicateGrantForTheSameApi() {
         var request = new CreateFileShareRequest(1L, "api-movements", SharePermission.READ);
         when(fileRepository.findById(1L)).thenReturn(Optional.of(file));
-        when(fileShareRepository.existsByFileIdAndApiName(1L, "api-movements")).thenReturn(true);
+        when(fileShareRepository.existsByFileIdAndApiId(1L, 10L)).thenReturn(true);
 
         assertThatThrownBy(() -> sharingService.shareFile(request))
                 .isInstanceOf(EntityAlreadyExistsException.class);
@@ -121,8 +117,6 @@ class SharingServiceTest {
         var share = AppFileShare.builder().id(9L).fileId(1L).apiName("api-movements")
                 .permission(SharePermission.READ).createdBy(1L).build();
         when(fileShareRepository.findByFileId(1L)).thenReturn(List.of(share));
-        when(appFileShareMapper.toResponse(share)).thenReturn(
-                FileShareResponse.builder().id(9L).fileId(1L).apiName("api-movements").permission(SharePermission.READ).build());
 
         List<FileShareResponse> shares = sharingService.getShares(1L);
 
@@ -165,5 +159,26 @@ class SharingServiceTest {
         assertThatThrownBy(() -> sharingService.revokeShare(9L))
                 .isInstanceOf(EntityNotFoundException.class);
         verify(fileShareRepository, never()).delete(any());
+    }
+
+    @Test
+    void getSharedFolders_returnsOnlyLiveFoldersOfTheWorkspaceWithTheirPath() {
+        var root = FileEntity.builder().id(10L).workspaceId(5L).name("root").type(FileType.FOLDER).build();
+        var folder = FileEntity.builder().id(11L).parentId(10L).workspaceId(5L).name("Facturas").type(FileType.FOLDER).build();
+        var foreign = FileEntity.builder().id(12L).workspaceId(9L).name("Ajena").type(FileType.FOLDER).build();
+        when(fileShareRepository.findByApiId(20L)).thenReturn(List.of(
+                AppFileShare.builder().fileId(11L).apiName("eva-client").permission(SharePermission.READ_WRITE).build(),
+                AppFileShare.builder().fileId(12L).apiName("eva-client").permission(SharePermission.WRITE).build()));
+        when(fileRepository.findById(10L)).thenReturn(Optional.of(root));
+        when(fileRepository.findById(11L)).thenReturn(Optional.of(folder));
+        when(fileRepository.findById(12L)).thenReturn(Optional.of(foreign));
+
+        var result = sharingService.getSharedFolders("eva-client", 5L);
+
+        assertThat(result).singleElement().satisfies(shared -> {
+            assertThat(shared.id()).isEqualTo(11L);
+            assertThat(shared.path()).isEqualTo("/Facturas");
+        });
+        verify(workspaceService).verifyUserIsMemberOfWorkspace(5L, 1L);
     }
 }

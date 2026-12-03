@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.12.0] - 2026-12-03
+
+### Added
+- App shares store `api_id` (from api-identity `GET /v1/apis`, cached 5h) instead of `api_name`;
+  legacy rows are backfilled on first use. Requires api-identity 1.12.0.
+- `GET /v1/shares/apps/{apiName}/folders?workspaceId=` lists the workspace folders shared with an app.
+
+### Changed
+- Requests whose token carries `app=eva-client` can only upload, create, rename, move, delete,
+  restore or purge inside folders shared with `eva-client` with write permission (403 otherwise).
+
 ## [1.11.0] - 2026-11-29
 
 ### Changed

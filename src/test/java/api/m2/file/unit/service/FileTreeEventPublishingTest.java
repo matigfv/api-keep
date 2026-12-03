@@ -42,12 +42,6 @@ import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * FileService used to mutate the tree silently — WebSocketConfig exposed /ws but nothing ever
- * called messagingTemplate.convertAndSend. These tests confirm each mutation now raises a
- * FileTreeChangedEvent (consumed by FileTreePublishServiceWebSocket) with the right workspace and
- * event type.
- */
 @ExtendWith(MockitoExtension.class)
 class FileTreeEventPublishingTest {
 
@@ -93,7 +87,7 @@ class FileTreeEventPublishingTest {
                 eventPublisher,
                 fileActivityRepository,
                 fileActivityMapper,
-                fileActivityLogService);
+                fileActivityLogService, org.mockito.Mockito.mock(api.m2.file.service.api.ApiRegistry.class));
         when(userService.getMe()).thenReturn(new UserMe(1L, "user@example.com", "Nombre", "Apellido", "PERSONAL", null));
         doNothing().when(workspaceService).verifyUserIsMemberOfWorkspace(anyLong(), anyLong());
     }

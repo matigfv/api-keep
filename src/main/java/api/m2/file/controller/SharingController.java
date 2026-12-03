@@ -2,6 +2,7 @@ package api.m2.file.controller;
 
 import api.m2.file.record.CreateFileShareRequest;
 import api.m2.file.record.FileShareResponse;
+import api.m2.file.record.SharedFolderResponse;
 import api.m2.file.service.SharingService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -30,6 +31,12 @@ import java.util.List;
 public class SharingController {
 
     private final SharingService sharingService;
+
+    @Operation(summary = "Carpetas de un workspace compartidas con una api")
+    @GetMapping("/apps/{apiName}/folders")
+    public List<SharedFolderResponse> getSharedFolders(@PathVariable String apiName, @RequestParam Long workspaceId) {
+        return sharingService.getSharedFolders(apiName, workspaceId);
+    }
 
     @Operation(
             summary = "Compartir un archivo o carpeta con una api",

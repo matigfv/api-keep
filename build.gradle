@@ -9,7 +9,7 @@ plugins {
 }
 
 group = 'com.api.file.share'
-version = '1.11.0'
+version = '1.12.0'
 
 java {
 	toolchain {
@@ -33,15 +33,11 @@ checkstyleMain {
 	source = 'src/main/java'
 }
 
-// El plugin AOT de Spring Boot registra los source sets 'aot' y 'aotTest' con código
-// generado (build/generated/aotSources), que el plugin checkstyle detecta y linta
-// automáticamente aunque no sea código nuestro. Se deshabilitan esas tasks.
 tasks.matching { it.name in ['checkstyleAot', 'checkstyleAotTest'] }.configureEach {
 	enabled = false
 }
 
 dependencies {
-	// Spring Boot Starters
 	implementation 'org.springframework.boot:spring-boot-starter-webmvc'
 	implementation 'org.springframework.boot:spring-boot-starter-validation'
 	implementation 'org.springframework.boot:spring-boot-starter-aspectj'
@@ -54,31 +50,24 @@ dependencies {
 	implementation 'org.springframework.boot:spring-boot-starter-websocket'
 
 
-	// OpenAPI/Swagger
 	implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:3.0.3'
 
-	//Logs
 	implementation 'org.apache.commons:commons-text:1.14.0'
 
-	// Cache
 	implementation 'org.springframework.boot:spring-boot-starter-data-redis'
 	testImplementation 'org.springframework.boot:spring-boot-starter-data-redis-test'
 
-	// Database
 	runtimeOnly 'com.mysql:mysql-connector-j'
 
-	// Liquibase
 	implementation 'org.springframework.boot:spring-boot-starter-liquibase'
 
 
-	// Lombok + MapStruct (orden importante)
 	compileOnly 'org.projectlombok:lombok'
 	annotationProcessor 'org.projectlombok:lombok'
 	implementation "org.mapstruct:mapstruct:1.6.3"
 	annotationProcessor "org.mapstruct:mapstruct-processor:1.6.3"
 	testAnnotationProcessor "org.mapstruct:mapstruct-processor:1.6.3"
 
-	// Testing
 	testImplementation 'org.springframework.boot:spring-boot-starter-test'
 	testImplementation 'org.springframework.security:spring-security-test'
 	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
@@ -106,11 +95,6 @@ tasks.withType(JavaCompile).configureEach {
 	]
 }
 
-// Las tasks compileAot/compileAotTest compilan el código generado por el plugin AOT
-// de Spring Boot (build/generated/aotSources): repositorios __AotRepository, bean
-// definitions, etc. Ese código genera casts sin comprobar y llamadas a tipos raw que
-// no controlamos, así que se compila sin lint para no ensuciar la salida del build
-// (mismo motivo por el que se deshabilitan checkstyleAot/checkstyleAotTest).
 tasks.matching { it.name in ['compileAotJava', 'compileAotTestJava'] }.configureEach {
 	options.compilerArgs = ['-parameters', '-nowarn', '-Xlint:none']
 }
@@ -132,16 +116,10 @@ test {
 tasks.named('test') {
 	useJUnitPlatform()
 
-	// Configuración de encoding
 	systemProperty 'file.encoding', 'UTF-8'
 
-	// Performance
-	// Los tests de integración levantan un contenedor MySQL + contexto Spring completo
-	// por fork (el @Shared static container no se comparte entre JVMs distintas).
-	// Con cores/2 en máquinas de muchos cores esto multiplica contenedores y satura RAM/disco.
 	maxParallelForks = Math.min(2, Runtime.runtime.availableProcessors().intdiv(2) ?: 1)
 
-	// Logging mejorado
 	testLogging {
 		events 'passed', 'skipped', 'failed'
 		exceptionFormat 'full'

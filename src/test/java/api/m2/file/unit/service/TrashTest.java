@@ -52,11 +52,6 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * Covers the trash workflow: deleteNode soft-deletes (cascading to a folder's descendants)
- * instead of touching disk, restoreNode undoes that, and purgeExpiredTrash is what actually
- * removes anything past the retention window.
- */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
 class TrashTest {
@@ -103,7 +98,7 @@ class TrashTest {
                 eventPublisher,
                 fileActivityRepository,
                 fileActivityMapper,
-                fileActivityLogService);
+                fileActivityLogService, org.mockito.Mockito.mock(api.m2.file.service.api.ApiRegistry.class));
         when(userService.getMe()).thenReturn(new UserMe(1L, "user@example.com", "Nombre", "Apellido", "PERSONAL", null));
         doNothing().when(workspaceService).verifyUserIsMemberOfWorkspace(anyLong(), anyLong());
     }
@@ -235,8 +230,6 @@ class TrashTest {
                 .id(2L).workspaceId(5L).parentId(1L).name("archivo.txt").type(FileType.FILE)
                 .location(childFile.toString()).build();
 
-        // Deliberately returned parent-first — purgeExpiredTrash must still delete the child
-        // first, or Files.deleteIfExists on the (non-empty) folder would silently no-op.
         when(fileRepository.findByDeletedAtBefore(any())).thenReturn(List.of(folder, file));
 
         fileService.purgeExpiredTrash();

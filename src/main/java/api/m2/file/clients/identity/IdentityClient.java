@@ -2,6 +2,7 @@ package api.m2.file.clients.identity;
 
 import api.m2.file.clients.identity.requests.AcceptRejectInvitationDTO;
 import api.m2.file.clients.identity.requests.AddWorkspaceRecord;
+import api.m2.file.clients.identity.response.ApiDTO;
 import api.m2.file.clients.identity.requests.OnboardingStartRequest;
 import api.m2.file.clients.identity.requests.SetDefaultWorkspaceRequest;
 import api.m2.file.clients.identity.requests.UserToAdd;
@@ -37,17 +38,18 @@ public interface IdentityClient {
     @PatchExchange("/v1/onboarding/{userId}/first-login")
     void changeUserFirstLoginStatus(@PathVariable Long userId);
 
+    @GetExchange("/v1/apis")
+    List<ApiDTO> getApis();
+
     @GetExchange("/v1/users/me")
     UserMe getMe();
 
-    /** 404s (translated by the caller) when no user exists with that email. */
     @GetExchange("/v1/users/lookup")
     UserLookupResponse lookupUser(@RequestParam String email);
 
     @PostExchange("/v1/workspaces")
     List<WorkspaceAdded> createWorkspaces(@RequestBody List<AddWorkspaceRecord> workspaces);
 
-    /** Sets the caller's default workspace for this app (identity reads the app from the JWT). */
     @PutExchange("/v1/workspaces/default")
     void setDefaultWorkspace(@RequestBody SetDefaultWorkspaceRequest request);
 

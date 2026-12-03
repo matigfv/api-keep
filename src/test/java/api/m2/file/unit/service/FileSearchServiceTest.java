@@ -36,18 +36,6 @@ import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * Covers FileService's orchestration of the search endpoint: passing the query through to
- * {@link FileRepository#searchByWorkspaceIdAndQuery} (the indexed, case-insensitive SQL {@code
- * LIKE} against name and, for .txt/.md, extracted content — see FileService's Javadoc on
- * {@code TEXT_SEARCHABLE_EXTENSIONS} for the content-search scope decision), mapping matches into
- * {@link FileSearchResult}, and reconstructing each result's breadcrumb by walking parentId.
- *
- * <p>Like the rest of this suite, the repository is mocked rather than backed by a real database,
- * so each scenario below stubs {@code searchByWorkspaceIdAndQuery} with the result the underlying
- * JPQL ({@code lower(name) like lower(...) or lower(content) like lower(...)}) is expected to
- * produce for that case, and asserts the service surfaces/maps it correctly.
- */
 @ExtendWith(MockitoExtension.class)
 class FileSearchServiceTest {
 
@@ -93,7 +81,7 @@ class FileSearchServiceTest {
                 eventPublisher,
                 fileActivityRepository,
                 fileActivityMapper,
-                fileActivityLogService);
+                fileActivityLogService, org.mockito.Mockito.mock(api.m2.file.service.api.ApiRegistry.class));
         when(userService.getMe()).thenReturn(new UserMe(1L, "user@example.com", "Nombre", "Apellido", "PERSONAL", null));
         doNothing().when(workspaceService).verifyUserIsMemberOfWorkspace(anyLong(), anyLong());
     }
@@ -122,8 +110,6 @@ class FileSearchServiceTest {
 
     @Test
     void searchFiles_fetchesSharedAncestorOnceInsteadOfLoadingTheWholeTree() {
-        // Dos matches bajo la misma carpeta: loadAncestors no debe pedir el ancestro común "Fotos"
-        // dos veces, y nunca debe caer al patrón viejo de traer todo el árbol del workspace.
         FileEntity root = folderAt(1L, "Home", null);
         FileEntity fotos = folderAt(2L, "Fotos", 1L);
         FileEntity vacaciones = fileAt(3L, "Vacaciones.txt", 2L, null);
@@ -144,9 +130,6 @@ class FileSearchServiceTest {
 
     @Test
     void searchFiles_matchesByNameCaseInsensitively() {
-        // La query llega en mayúsculas mientras el nombre guardado está en minúsculas — el LIKE
-        // case-insensitive del repositorio (lower(name) like lower(query)) es lo que hace que esto
-        // matchee; acá se confirma que el service no filtra ese resultado por su cuenta.
         FileEntity match = fileAt(3L, "presupuesto.txt", null, null);
         when(fileRepository.searchByWorkspaceIdAndQuery(5L, "PRESUPUESTO")).thenReturn(List.of(match));
 
@@ -157,8 +140,6 @@ class FileSearchServiceTest {
 
     @Test
     void searchFiles_matchesTextFileContent() {
-        // El nombre no contiene la query, solo el contenido extraído en la subida (.txt/.md) — el
-        // repositorio la matchea por el lado "content" del OR.
         FileEntity match = fileAt(3L, "notas.txt", null, "Reunión con el equipo de Contabilidad");
         when(fileRepository.searchByWorkspaceIdAndQuery(5L, "contabilidad")).thenReturn(List.of(match));
 
@@ -178,8 +159,6 @@ class FileSearchServiceTest {
 
     @Test
     void searchFiles_nonTextFilesNeverGetContentSearchHits() {
-        // Un PDF/imagen nunca tiene `content` poblado (fuera de alcance: requeriría Apache Tika o
-        // similar), así que una query que solo matchearía contenido hipotético no lo trae.
         when(fileRepository.searchByWorkspaceIdAndQuery(5L, "cláusula de confidencialidad")).thenReturn(List.of());
 
         List<FileSearchResult> results = fileService.searchFiles(5L, "cláusula de confidencialidad");

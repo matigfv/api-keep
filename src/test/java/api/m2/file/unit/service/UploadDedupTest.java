@@ -44,11 +44,6 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * FileService already computed the SHA-256 checksum on every upload but never did anything with
- * it — these cover the new dedup check: a second upload with identical content anywhere in the
- * same workspace is rejected instead of silently doubling disk usage.
- */
 @ExtendWith(MockitoExtension.class)
 class UploadDedupTest {
 
@@ -94,7 +89,7 @@ class UploadDedupTest {
                 eventPublisher,
                 fileActivityRepository,
                 fileActivityMapper,
-                fileActivityLogService);
+                fileActivityLogService, org.mockito.Mockito.mock(api.m2.file.service.api.ApiRegistry.class));
         when(userService.getMe()).thenReturn(new UserMe(1L, "user@example.com", "Nombre", "Apellido", "PERSONAL", null));
         doNothing().when(workspaceService).verifyUserIsMemberOfWorkspace(anyLong(), anyLong());
 
@@ -115,8 +110,6 @@ class UploadDedupTest {
                 .hasMessageContaining("Original.txt");
 
         verify(fileRepository, never()).save(any(FileEntity.class));
-        // The dedup check runs after the file is written (checksum needs the full content) — it
-        // must clean up the just-written duplicate rather than leaving an orphaned copy on disk.
         try (Stream<Path> files = Files.list(tempDir)) {
             assertThat(files).isEmpty();
         } catch (Exception e) {
