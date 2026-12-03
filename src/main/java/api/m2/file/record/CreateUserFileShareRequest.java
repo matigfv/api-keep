@@ -14,6 +14,5 @@ public record CreateUserFileShareRequest(
         String email,
         @NotNull(message = "El permiso es requerido")
         SharePermission permission,
-        /** Null = sin vencimiento. */
         LocalDateTime expiresAt) {
 }

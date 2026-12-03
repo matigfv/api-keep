@@ -22,11 +22,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 import java.util.Objects;
 
-/** CRUD for {@link UserFileShare} — sharing a file/folder with a specific person, as opposed to
- * {@link SharingService}, which shares with another app in the suite. Managing shares (create/
- * list-grantees/update/revoke) is {@code ROLE_ADMIN}-only, matching fe-keep's UI gate — this does
- * NOT restrict {@code FileService.listSharedWithMe}/{@code getSubtree}, which is how a recipient
- * (of any role) reads content already shared with them. */
 @Service
 @RequiredArgsConstructor
 public class UserSharingService {
@@ -84,8 +79,6 @@ public class UserSharingService {
 
         share.setPermission(request.permission());
         if (!Objects.equals(share.getExpiresAt(), request.expiresAt())) {
-            // El vencimiento cambió — si ya se había mandado el aviso de "por vencer" para la
-            // fecha vieja, hay que poder mandarlo de nuevo para la nueva.
             share.setExpiryReminderSentAt(null);
         }
         share.setExpiresAt(request.expiresAt());

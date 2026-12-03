@@ -12,12 +12,6 @@ import java.util.Set;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
-/**
- * Wraps {@code java.nio.file.Files} — the local disk. This is verbatim the logic FileService used
- * to inline directly; behavior (including which exception is thrown under which condition) is
- * unchanged, it just now lives behind {@link StorageAdapter} so a future backend (S3, NAS, ...)
- * can be swapped in without touching FileService.
- */
 @Component
 public class LocalFsStorageAdapter implements StorageAdapter {
 

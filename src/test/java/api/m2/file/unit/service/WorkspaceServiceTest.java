@@ -60,7 +60,6 @@ class WorkspaceServiceTest {
 
         verify(identityClient).leaveWorkspace(10L);
         verify(userSettingService).deleteByKey(UserSettingKey.DEFAULT_WORKSPACE);
-        // api-identity clears its own default on leave; our cached `me` would keep serving it.
         verify(userService).evictMe();
     }
 

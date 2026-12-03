@@ -20,15 +20,6 @@ import java.security.NoSuchAlgorithmException;
 import java.time.LocalDateTime;
 import java.util.HexFormat;
 
-/**
- * Seeds a handful of sample folders/files for local demos and screenshots. Only ever active under
- * the {@code demo} Spring profile — never wired into {@code dev}/{@code prod}/default.
- *
- * <p>{@code workspaceId = 1} is a suite-wide convention: api-identity's own {@code demo} profile
- * is responsible for creating that workspace/user; every other backend (this one, api-movements,
- * ...) only seeds its own domain rows against that same id, independently. This class does not
- * create the workspace itself.
- */
 @Slf4j
 @Component
 @Profile("demo")
@@ -45,8 +36,6 @@ public class DemoDataSeeder implements CommandLineRunner {
 
     @Override
     public void run(String... args) {
-        // Idempotency: a restart in the demo profile (or a redeploy) must not duplicate rows —
-        // any existing row for the demo workspace means seeding already happened.
         if (fileRepository.existsByWorkspaceId(DEMO_WORKSPACE_ID)) {
             log.info("Ya existen datos de demo para el workspace {}, no se vuelve a sembrar", DEMO_WORKSPACE_ID);
             return;

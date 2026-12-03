@@ -10,11 +10,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 
-/**
- * Bridges UserSharingService's create/expiring-reminder events to the STOMP broker — previously
- * a recipient only found out about a share (or that it was about to expire) by opening
- * "Compartido conmigo" and looking.
- */
 @Slf4j
 @Service
 @RequiredArgsConstructor

@@ -1,31 +1,24 @@
-### Gradle ###
 .gradle/
 build/
 !gradle/wrapper/gradle-wrapper.jar
 gradle-app.setting
 
-# Ignore Gradle GUI config
 gradle-app.setting
 
-# Ignore Gradle local properties
 gradle.properties
 
-### Build ###
 **/build/
 **/out/
 **/bin/
 
-### Spring Boot ###
 *.log
 *.lock
 
-### IntelliJ IDEA ###
 .idea/
 *.iml
 *.ipr
 *.iws
 
-### Eclipse / STS ###
 .project
 .classpath
 .settings/
@@ -33,20 +26,16 @@ gradle.properties
 .sts4-cache/
 .factorypath
 
-### NetBeans ###
 /nbproject/private/
 /nbbuild/
 /dist/
 /nbdist/
 /.nb-gradle/
 
-### VSCode ###
 .vscode/
 
-### OS ###
 .DS_Store
 Thumbs.db
 
-### Uploaded files ###
 src/main/resources/files/**
 !src/main/resources/files/.gitkeep

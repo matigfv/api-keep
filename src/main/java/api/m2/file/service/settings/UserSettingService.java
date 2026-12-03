@@ -26,9 +26,6 @@ public class UserSettingService {
     private final UserService userService;
     private final IdentityClient identityClient;
 
-    // DEFAULT_WORKSPACE lives in api-identity now (read via the cached `me`). Rows still in the
-    // local table are migrated lazily: pushed once when identity has none. The local code/rows go
-    // away in phase 4, once the frontends no longer depend on this endpoint.
     public UserSettingResponse getByKey(UserSettingKey key) {
         UserMe me = userService.getMe();
         if (key == UserSettingKey.DEFAULT_WORKSPACE && me.metadata() != null
@@ -45,8 +42,6 @@ public class UserSettingService {
         return local;
     }
 
-    /** Best-effort: sends the default to api-identity and evicts the cached `me`. A failure is
-     * logged and swallowed so reads/onboarding keep working; the next read retries. */
     public void pushDefaultToIdentity(Long workspaceId) {
         try {
             identityClient.setDefaultWorkspace(new SetDefaultWorkspaceRequest(workspaceId));
@@ -60,7 +55,6 @@ public class UserSettingService {
     public UserSettingResponse upsert(UserSettingKey key, Long value) {
         Long userId = userService.getMe().id();
         if (key == UserSettingKey.DEFAULT_WORKSPACE) {
-            // Identity validates membership; a rejection propagates and nothing is written locally.
             identityClient.setDefaultWorkspace(new SetDefaultWorkspaceRequest(value));
             userService.evictMe();
         }

@@ -35,12 +35,6 @@ import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.when;
 
-/**
- * Covers the STOMP-level auth gate: CONNECT requires a valid Bearer JWT, and every SUBSCRIBE is
- * checked against the connected user — workspace-scoped topics need membership, email-scoped
- * topics need the destination email to match the caller's own, and anything unrecognized is
- * rejected rather than let through.
- */
 @ExtendWith(MockitoExtension.class)
 class StompAuthChannelInterceptorTest {
 

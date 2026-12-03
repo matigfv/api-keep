@@ -1,8 +1,5 @@
 package api.m2.file.constants;
 
-/**
- * Centralizes STOMP topic paths, mirroring the convention already used in api-movements.
- */
 public final class WebSocketTopics {
 
     public static final String FILES = "/topic/files";
@@ -31,36 +28,18 @@ public final class WebSocketTopics {
         return FILES + "/" + workspaceId + DELETE;
     }
 
-    /**
-     * Topic de "alguien se sumó a este workspace", direccionado por workspaceId — para que
-     * todos los que lo tienen abierto refresquen la lista de miembros.
-     */
     public static String workspaceMembersUpdate(Long workspaceId) {
         return WORKSPACES + "/" + workspaceId + "/members" + UPDATE;
     }
 
-    /**
-     * Topic de invitaciones recibidas por un usuario, direccionado por email (el "name" del
-     * principal autenticado, igual que en el resto del backend) ya que el evento que llega
-     * desde api-identity no incluye el subject de Keycloak del invitado.
-     */
     public static String invitationsNew(String invitedUserEmail) {
         return INVITATIONS + "/" + invitedUserEmail + NEW;
     }
 
-    /**
-     * Topic de "me sacaron de un workspace", direccionado por email igual que {@link #invitationsNew}.
-     */
     public static String membershipRemoved(String removedUserEmail) {
         return MEMBERSHIP + "/" + removedUserEmail + REMOVE;
     }
 
-    /**
-     * Topic de shares de usuario (creados o por vencer) recibidos por un usuario, direccionado
-     * por email igual que {@link #invitationsNew} — el destinatario de un share no
-     * necesariamente pertenece al workspace del archivo, así que no hay un workspaceId común
-     * para direccionar esto por workspace como se hace con los archivos.
-     */
     public static String userSharesNew(String recipientEmail) {
         return USER_SHARES + "/" + recipientEmail + NEW;
     }

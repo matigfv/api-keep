@@ -10,11 +10,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 
-/**
- * Bridges FileService's tree mutations to the STOMP broker that WebSocketConfig already exposes
- * at /ws — previously nothing ever called messagingTemplate.convertAndSend, so clients had no way
- * to learn about changes made in another session without refetching the whole tree.
- */
 @Slf4j
 @Service
 @RequiredArgsConstructor

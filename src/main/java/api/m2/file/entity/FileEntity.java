@@ -57,8 +57,6 @@ public class FileEntity {
     @Column(name = "location")
     private String location;
 
-    /** Plain-text content extracted at upload time, for content search. Only populated for
-     * .txt/.md files — see {@link api.m2.file.service.FileService} for the scope decision. */
     @Column(name = "content", columnDefinition = "TEXT")
     private String content;
 
@@ -66,14 +64,9 @@ public class FileEntity {
     @Column(name = "is_favorite", nullable = false)
     private boolean favorite = false;
 
-    /** Set only on actual download/open (see FileService#downloadFile), never on tree listing —
-     * so it reflects genuine access for the "Recientes" view. */
     @Column(name = "last_accessed_at")
     private LocalDateTime lastAccessedAt;
 
-    /** Only meaningful for {@link api.m2.file.enums.FileType#FOLDER} rows — always null on files.
-     * Free-form values (hex color, icon key) validated client-side against a fixed palette/set;
-     * the backend doesn't constrain them beyond length, same as other display-only metadata. */
     @Column(name = "folder_color", length = 16)
     private String folderColor;
 

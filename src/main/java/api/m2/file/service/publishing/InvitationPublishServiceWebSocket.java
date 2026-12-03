@@ -16,11 +16,6 @@ import org.springframework.stereotype.Service;
 import static api.m2.file.configuration.RabbitConfig.QUEUE_INVITATION_ACCEPTED;
 import static api.m2.file.configuration.RabbitConfig.QUEUE_INVITATION_RECEIVED;
 
-/**
- * Consumes the invitation-sent/accepted events published by api-identity (see
- * {@code RabbitConfig}) and pushes them over STOMP so the frontend reacts live instead of
- * polling GET /v1/workspace/invitations.
- */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -31,11 +26,6 @@ public class InvitationPublishServiceWebSocket {
     @RabbitListener(queues = QUEUE_INVITATION_RECEIVED)
     public void onInvitationReceived(InvitationReceivedEvent event) {
         log.debug("Invitación recibida desde api-identity para {}", event.invitedUserEmail());
-        // El frontend cachea esto igual que la respuesta de GET /v1/workspace/invitations
-        // (WorkspaceInvitationDTO: id/workspaceId/workspaceName/invitedByEmail/status/role/createdAt),
-        // así que el payload debe tener esa misma forma en vez del RabbitMQ event crudo — de
-        // lo contrario "id" llega undefined y el PATCH de aceptar/rechazar rompe en el backend
-        // (bug ya visto y corregido en api-movements para el mismo evento).
         var invitationDTO = new WorkspaceInvitationDTO(
                 event.invitationId(),
                 event.workspaceId(),
@@ -48,11 +38,6 @@ public class InvitationPublishServiceWebSocket {
         messagingTemplate.convertAndSend(topic, new EventWrapper<>(EventType.INVITATION_ADDED, invitationDTO));
     }
 
-    /**
-     * Alguien aceptó una invitación y se sumó a un workspace compartido — avisamos a quien tenga
-     * ese workspace abierto para que refresque la lista de miembros, en vez de mostrar datos
-     * desactualizados hasta el próximo refetch.
-     */
     @RabbitListener(queues = QUEUE_INVITATION_ACCEPTED)
     public void onInvitationAccepted(InvitationAcceptedReceivedEvent event) {
         log.debug("Invitación {} aceptada por {} en workspace {}",

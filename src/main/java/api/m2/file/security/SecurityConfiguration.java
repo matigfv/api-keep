@@ -48,8 +48,6 @@ public class SecurityConfiguration {
                         .requestMatchers("/actuator/health", "/actuator/info", "/actuator/prometheus", "/actuator/metrics").permitAll()
                         .requestMatchers("/actuator/**").hasRole("ADMIN")
                         .requestMatchers("/v1/onboarding/**").hasAnyRole("ADMIN", "FAMILY", "GUEST")
-                        // Keep es una feature de familia: un usuario GUEST no tiene workspace acá,
-                        // fe-movements ya no le muestra el link — el backend lo bloquea también.
                         .requestMatchers("/v1/**").hasAnyRole("ADMIN", "FAMILY")
                         .anyRequest().authenticated())
                 .sessionManagement(sess -> sess.sessionCreationPolicy(SessionCreationPolicy.STATELESS))

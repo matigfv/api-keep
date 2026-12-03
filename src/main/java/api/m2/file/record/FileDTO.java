@@ -26,8 +26,6 @@ public record FileDTO(
             LocalDateTime lastAccessedAt,
             String folderColor,
             String folderIcon,
-            /** How many people (not apps) this node is currently shared with — just a signal for
-             * the owner's card UI, the full grantee list is fetched on demand when needed. */
             int sharedWithUserCount
     ) {
     }

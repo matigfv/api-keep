@@ -9,11 +9,6 @@ import org.springframework.aot.hint.predicate.RuntimeHintsPredicates;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * Records used only as an HTTP body towards api-identity are never touched by Spring MVC binding,
- * so the native image would not keep their reflection metadata. A missing registration fails only
- * in prod (closed-world reflection), never in JVM tests — so we pin it here.
- */
 class IdentityHttpRecordsNativeHintsTest {
 
     @Test

@@ -38,9 +38,6 @@ spring:
     time-zone: UTC
   servlet:
     multipart:
-      # Alineado con app.storage.max-file-size (arriba) — antes esto quedaba en 500MB mientras
-      # FileService rechazaba a partir de 50MB, dejando pasar uploads grandes por el servlet
-      # para recién descartarlos después de haber gastado ancho de banda y buffer en memoria.
       max-file-size: ${app.storage.max-file-size}
       max-request-size: ${app.storage.max-file-size}
   security:

@@ -12,11 +12,6 @@ import org.springframework.stereotype.Service;
 
 import static api.m2.file.configuration.RabbitConfig.QUEUE_MEMBER_REMOVED;
 
-/**
- * Consumes the member-removed event published by api-identity when someone is kicked from a
- * workspace, and pushes it over STOMP so the removed user's UI reacts live (drop the workspace
- * from their list) instead of only finding out the next time some unrelated request 404s.
- */
 @Slf4j
 @Service
 @RequiredArgsConstructor

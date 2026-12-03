@@ -6,9 +6,6 @@ import api.m2.file.repository.FileActivityRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
-/** Write path for the file/folder activity log — kept as its own tiny service (rather than a
- * method on FileService) since SharingService/UserSharingService also need to record SHARED/
- * UNSHARED without depending on the whole of FileService. */
 @Service
 @RequiredArgsConstructor
 public class FileActivityLogService {

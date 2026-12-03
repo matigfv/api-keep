@@ -12,15 +12,6 @@ import org.springframework.aot.hint.MemberCategory;
 import org.springframework.aot.hint.RuntimeHints;
 import org.springframework.aot.hint.RuntimeHintsRegistrar;
 
-/**
- * Bajo native-image hace falta reflection registrada explícitamente para records publicados solo
- * vía WebSocket ({@code SimpMessagingTemplate.convertAndSend} con {@code Object} genérico, ver
- * {@code EventWrapper}) o consumidos vía {@code @RabbitListener} — ninguno de los dos caminos pasa
- * por el escaneo AOT de MVC, así que quedan sin registrar hasta que efectivamente se disparan en
- * runtime (mismo bug encontrado y corregido primero en api-movements: un tipo así tira
- * {@code UnsupportedFeatureError} en el native image de producción, nunca en tests porque ahí no
- * corre como native image).
- */
 public class WebBindingRuntimeHints implements RuntimeHintsRegistrar {
 
     private static final Class<?>[] RECORD_TYPES = {

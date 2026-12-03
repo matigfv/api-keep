@@ -22,9 +22,6 @@ public class RabbitConfig {
     public static final String AMQ_TOPIC_EXCHANGE = "file-sharing.topic";
     public static final String ROUTING_KEY_FILE_SHARED = "file.shared";
 
-    // api-identity owns this exchange; we only declare it here (same name/type) so our binding
-    // below works regardless of which service starts first, and bind our own durable queues to
-    // it — mirrors the identical setup in api-movements.
     public static final String IDENTITY_TOPIC_EXCHANGE = "identity.topic";
     public static final String QUEUE_INVITATION_RECEIVED = "keep.invitation.received";
     public static final String QUEUE_INVITATION_ACCEPTED = "keep.invitation.accepted";

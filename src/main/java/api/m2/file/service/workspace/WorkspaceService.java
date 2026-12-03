@@ -35,11 +35,6 @@ public class WorkspaceService {
         return identityClient.getWorkspaces();
     }
 
-    // Cacheado por 5hs (ver CacheConfiguration.USER_CACHE). @Cacheable en un método void solo
-    // cachea la ejecución exitosa (Spring no cachea si el método tira excepción) — una membership
-    // confirmada se recuerda por la ventana completa, pero un rechazo siempre se re-verifica
-    // contra api-identity, así que sacar a alguien de un workspace corta su acceso de inmediato,
-    // no recién cuando expire el cache.
     @Cacheable(cacheNames = CacheConfiguration.USER_CACHE, key = "'membership:' + #workspaceId + ':' + #userId")
     public void verifyUserIsMemberOfWorkspace(Long workspaceId, Long userId) {
         try {
@@ -75,8 +70,6 @@ public class WorkspaceService {
     public void removeMember(Long workspaceId, Long targetUserId) {
         identityClient.removeMember(workspaceId, targetUserId);
 
-        // Igual que leaveWorkspace: si el workspace del que se lo echó era el default del
-        // usuario removido, no lo dejamos apuntando a un workspace al que ya no pertenece.
         userSettingService.getDefaultWorkspaceId(targetUserId)
                 .filter(workspaceId::equals)
                 .ifPresent(id -> userSettingService.deleteByKeyForUser(targetUserId, UserSettingKey.DEFAULT_WORKSPACE));

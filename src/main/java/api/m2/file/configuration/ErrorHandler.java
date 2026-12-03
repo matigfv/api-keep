@@ -222,10 +222,6 @@ public class ErrorHandler extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<ErrorResponse> handleAccessDeniedException(AccessDeniedException ex) {
-        // Sin este handler explícito, un @PreAuthorize que rechaza (ej. hasRole('ADMIN') en
-        // UserSharingService/SharingService) caía en el catch-all genérico de más abajo y
-        // devolvía 500 en vez de 403 — el mismo tipo de error que causaba el fallo de permisos,
-        // no lo distinguía.
         log.info("Access denied", ex);
 
         var errorResponse = new ErrorResponse(
