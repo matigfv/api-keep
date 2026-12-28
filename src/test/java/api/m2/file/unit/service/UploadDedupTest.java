@@ -148,6 +148,39 @@ class UploadDedupTest {
     }
 
     @Test
+    void uploadFile_reusesTheNameOfATrashedFileWithoutTouchingIt() throws Exception {
+        var trashed = tempDir.resolve("Factura.txt");
+        Files.writeString(trashed, "en la papelera");
+        when(fileRepository.existsByLocationAndDeletedAtIsNotNull(trashed.toString())).thenReturn(true);
+        when(fileRepository.save(any(FileEntity.class))).thenAnswer(invocation -> {
+            FileEntity entity = invocation.getArgument(0);
+            entity.setId(99L);
+            return entity;
+        });
+        var multipartFile = new MockMultipartFile("file", "factura.txt", "text/plain", "nueva".getBytes());
+
+        fileService.uploadFile(5L, null, multipartFile);
+
+        var saved = org.mockito.ArgumentCaptor.forClass(FileEntity.class);
+        verify(fileRepository).save(saved.capture());
+        assertThat(saved.getValue().getName()).isEqualTo("Factura.txt");
+        assertThat(Files.readString(Path.of(saved.getValue().getLocation()))).isEqualTo("nueva");
+        assertThat(Files.readString(trashed)).isEqualTo("en la papelera");
+    }
+
+    @Test
+    void uploadFile_rejectsTheNameOfALiveFileStoredUnderAnotherPath() {
+        when(fileRepository.existsByParentIdAndNameAndDeletedAtIsNull(2L, "Factura.txt")).thenReturn(true);
+        var multipartFile = new MockMultipartFile("file", "factura.txt", "text/plain", "otra".getBytes());
+
+        assertThatThrownBy(() -> fileService.uploadFile(5L, null, multipartFile))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("Factura.txt");
+
+        verify(fileRepository, never()).save(any(FileEntity.class));
+    }
+
+    @Test
     void uploadFile_marksPdfsPendingAndAnnouncesThem() {
         when(fileRepository.save(any(FileEntity.class))).thenAnswer(invocation -> {
             FileEntity entity = invocation.getArgument(0);

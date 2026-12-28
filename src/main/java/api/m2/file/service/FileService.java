@@ -66,6 +66,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
@@ -315,7 +316,11 @@ public class FileService {
 
         String originalFilename = Path.of(Objects.requireNonNull(file.getOriginalFilename())).getFileName().toString();
         String filename = capitalize(originalFilename);
-        Path target = validateWithinBasePath(targetDirectory.resolve(filename));
+        Path namedTarget = validateWithinBasePath(targetDirectory.resolve(filename));
+        verifyNameIsFree(parent.getId(), filename);
+        Path target = fileRepository.existsByLocationAndDeletedAtIsNotNull(namedTarget.toString())
+                ? namedTarget.resolveSibling(UUID.randomUUID() + "-" + filename)
+                : namedTarget;
 
         MessageDigest digest = newChecksumDigest();
         try (var input = new DigestInputStream(file.getInputStream(), digest)) {
@@ -363,6 +368,12 @@ public class FileService {
         fileActivityLogService.record(entity.getId(), workspaceId, FileActivityAction.UPLOADED,
                 entity.getName(), owner.id(), owner.email(), null);
         return response;
+    }
+
+    private void verifyNameIsFree(Long parentId, String filename) {
+        if (fileRepository.existsByParentIdAndNameAndDeletedAtIsNull(parentId, filename)) {
+            throw new BusinessException("Ya existe un archivo con el nombre '" + filename + "' en ese destino");
+        }
     }
 
     private static String capitalize(String filename) {
@@ -523,6 +534,10 @@ public class FileService {
 
         if (entity.getDeletedAt() == null) {
             throw new BusinessException("El archivo no está en la papelera");
+        }
+
+        if (entity.getType() == FileType.FILE) {
+            verifyNameIsFree(entity.getParentId(), entity.getName());
         }
 
         List<FileEntity> subtree = collectSubtree(entity, fileRepository.findByWorkspaceIdAndDeletedAtIsNotNull(entity.getWorkspaceId()));

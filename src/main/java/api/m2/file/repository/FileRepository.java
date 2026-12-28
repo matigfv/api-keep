@@ -38,6 +38,10 @@ public interface FileRepository extends JpaRepository<FileEntity, Long> {
     List<FileEntity> searchByWorkspaceIdAndQuery(@Param("workspaceId") Long workspaceId, @Param("query") String query,
             @Param("terms") String terms);
 
+    boolean existsByLocationAndDeletedAtIsNotNull(String location);
+
+    boolean existsByParentIdAndNameAndDeletedAtIsNull(Long parentId, String name);
+
     @Query("select f.id from FileEntity f where f.ocrStatus = :status order by f.id")
     List<Long> findIdsByOcrStatus(@Param("status") OcrStatus status);
 
