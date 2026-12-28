@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Uploaded PDFs are searchable by their text: OCR with LiteParse (first 50 pages) runs in the
+  background, one file at a time, after the upload commits. PDFs uploaded earlier are not processed.
+  Settings: `OCR_ENABLED`, `OCR_COMMAND`, `OCR_TIMEOUT`.
+- `files.ocr_status`, `files.content` widened to `MEDIUMTEXT` with a `FULLTEXT` index.
+
+### Changed
+- Search matches content by word prefixes (all words required) instead of by substring; queries with
+  only short words or stopwords still match by substring. File names are matched as before.
+- The Docker image is based on `debian:bookworm-slim` instead of distroless, to run LiteParse
+  (same uid/gid 65532).
+
 ## [1.12.0] - 2026-12-03
 
 ### Added

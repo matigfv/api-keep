@@ -92,7 +92,7 @@ class FileSearchServiceTest {
         FileEntity fotos = folderAt(2L, "Fotos", 1L);
         FileEntity match = fileAt(3L, "Vacaciones.txt", 2L, null);
 
-        when(fileRepository.searchByWorkspaceIdAndQuery(5L, "Vacaciones")).thenReturn(List.of(match));
+        when(fileRepository.searchByWorkspaceIdAndQuery(5L, "Vacaciones", "+Vacaciones*")).thenReturn(List.of(match));
         when(fileRepository.findAllById(Set.of(2L))).thenReturn(List.of(fotos));
         when(fileRepository.findAllById(Set.of(1L))).thenReturn(List.of(root));
 
@@ -115,7 +115,7 @@ class FileSearchServiceTest {
         FileEntity vacaciones = fileAt(3L, "Vacaciones.txt", 2L, null);
         FileEntity playa = fileAt(4L, "Playa.txt", 2L, null);
 
-        when(fileRepository.searchByWorkspaceIdAndQuery(5L, "20")).thenReturn(List.of(vacaciones, playa));
+        when(fileRepository.searchByWorkspaceIdAndQuery(5L, "20", "")).thenReturn(List.of(vacaciones, playa));
         when(fileRepository.findAllById(Set.of(2L))).thenReturn(List.of(fotos));
         when(fileRepository.findAllById(Set.of(1L))).thenReturn(List.of(root));
 
@@ -131,7 +131,7 @@ class FileSearchServiceTest {
     @Test
     void searchFiles_matchesByNameCaseInsensitively() {
         FileEntity match = fileAt(3L, "presupuesto.txt", null, null);
-        when(fileRepository.searchByWorkspaceIdAndQuery(5L, "PRESUPUESTO")).thenReturn(List.of(match));
+        when(fileRepository.searchByWorkspaceIdAndQuery(5L, "PRESUPUESTO", "+PRESUPUESTO*")).thenReturn(List.of(match));
 
         List<FileSearchResult> results = fileService.searchFiles(5L, "PRESUPUESTO");
 
@@ -141,7 +141,7 @@ class FileSearchServiceTest {
     @Test
     void searchFiles_matchesTextFileContent() {
         FileEntity match = fileAt(3L, "notas.txt", null, "Reunión con el equipo de Contabilidad");
-        when(fileRepository.searchByWorkspaceIdAndQuery(5L, "contabilidad")).thenReturn(List.of(match));
+        when(fileRepository.searchByWorkspaceIdAndQuery(5L, "contabilidad", "+contabilidad*")).thenReturn(List.of(match));
 
         List<FileSearchResult> results = fileService.searchFiles(5L, "contabilidad");
 
@@ -150,7 +150,7 @@ class FileSearchServiceTest {
 
     @Test
     void searchFiles_returnsEmptyListWhenNothingMatches() {
-        when(fileRepository.searchByWorkspaceIdAndQuery(5L, "inexistente")).thenReturn(List.of());
+        when(fileRepository.searchByWorkspaceIdAndQuery(5L, "inexistente", "+inexistente*")).thenReturn(List.of());
 
         List<FileSearchResult> results = fileService.searchFiles(5L, "inexistente");
 
@@ -159,7 +159,7 @@ class FileSearchServiceTest {
 
     @Test
     void searchFiles_nonTextFilesNeverGetContentSearchHits() {
-        when(fileRepository.searchByWorkspaceIdAndQuery(5L, "cláusula de confidencialidad")).thenReturn(List.of());
+        when(fileRepository.searchByWorkspaceIdAndQuery(5L, "cláusula de confidencialidad", "+cláusula* +confidencialidad*")).thenReturn(List.of());
 
         List<FileSearchResult> results = fileService.searchFiles(5L, "cláusula de confidencialidad");
 
@@ -171,6 +171,13 @@ class FileSearchServiceTest {
         List<FileSearchResult> results = fileService.searchFiles(5L, "   ");
 
         assertThat(results).isEmpty();
+    }
+
+    @Test
+    void searchFiles_stripsBooleanOperatorsAndDropsShortAndStopwordTerms() {
+        fileService.searchFiles(5L, "+casa -de (campo)* \"the\" @2");
+
+        verify(fileRepository).searchByWorkspaceIdAndQuery(5L, "+casa -de (campo)* \"the\" @2", "+casa* +campo*");
     }
 
     private FileEntity fileAt(Long id, String name, Long parentId, String content) {

@@ -1,13 +1,16 @@
 package api.m2.file.repository;
 
 import api.m2.file.entity.FileEntity;
+import api.m2.file.enums.OcrStatus;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+import org.springframework.transaction.annotation.Transactional;
 
 public interface FileRepository extends JpaRepository<FileEntity, Long> {
     List<FileEntity> findByWorkspaceIdAndDeletedAtIsNull(Long workspaceId);
@@ -26,11 +29,22 @@ public interface FileRepository extends JpaRepository<FileEntity, Long> {
             + "where f.workspaceId = :workspaceId and f.deletedAt is null and f.type = api.m2.file.enums.FileType.FILE")
     long sumSizeByWorkspaceIdAndDeletedAtIsNull(@Param("workspaceId") Long workspaceId);
 
-    @Query("select f from FileEntity f where f.workspaceId = :workspaceId and f.deletedAt is null "
+    @Query(nativeQuery = true, value = "select f.* from files f "
+            + "where f.workspace_id = :workspaceId and f.deleted_at is null "
             + "and (lower(f.name) like lower(concat('%', :query, '%')) "
-            + "or (f.content is not null and lower(f.content) like lower(concat('%', :query, '%')))) "
+            + "or (:terms <> '' and match(f.content) against (:terms in boolean mode)) "
+            + "or (:terms = '' and lower(f.content) like lower(concat('%', :query, '%')))) "
             + "order by f.name")
-    List<FileEntity> searchByWorkspaceIdAndQuery(@Param("workspaceId") Long workspaceId, @Param("query") String query);
+    List<FileEntity> searchByWorkspaceIdAndQuery(@Param("workspaceId") Long workspaceId, @Param("query") String query,
+            @Param("terms") String terms);
+
+    @Query("select f.id from FileEntity f where f.ocrStatus = :status order by f.id")
+    List<Long> findIdsByOcrStatus(@Param("status") OcrStatus status);
+
+    @Modifying
+    @Transactional
+    @Query("update FileEntity f set f.content = :content, f.ocrStatus = :status where f.id = :id")
+    void saveOcrResult(@Param("id") Long id, @Param("content") String content, @Param("status") OcrStatus status);
 
     List<FileEntity> findByWorkspaceIdAndDeletedAtIsNullAndFavoriteTrue(Long workspaceId);
 

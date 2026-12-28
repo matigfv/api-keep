@@ -1,0 +1,72 @@
+package api.m2.file.service.ocr;
+
+import api.m2.file.configuration.properties.OcrProperties;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Component;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Locale;
+import java.util.concurrent.TimeUnit;
+
+@Component
+@RequiredArgsConstructor
+public class LiteParseReader {
+
+    private static final String MAX_PAGES = "50";
+    private static final JsonMapper JSON = JsonMapper.builder().build();
+
+    private final OcrProperties properties;
+
+    public String read(Path pdf) throws IOException, InterruptedException {
+        Path output = Files.createTempFile("keep-ocr", ".json");
+        Path errors = Files.createTempFile("keep-ocr", ".log");
+        try {
+            var process = new ProcessBuilder(executable(), "parse", pdf.toString(), "--format", "json",
+                    "--quiet", "--num-workers", "1", "--max-pages", MAX_PAGES,
+                    "--continue-on-page-error")
+                    .redirectOutput(output.toFile())
+                    .redirectError(errors.toFile())
+                    .start();
+            try {
+                if (!process.waitFor(properties.timeout().toMillis(), TimeUnit.MILLISECONDS)) {
+                    throw new IOException("El OCR superó el tiempo máximo de " + properties.timeout());
+                }
+            } finally {
+                if (process.isAlive()) {
+                    process.descendants().forEach(ProcessHandle::destroyForcibly);
+                    process.destroyForcibly();
+                }
+            }
+            if (process.exitValue() != 0) {
+                throw new IOException("El OCR terminó con código %d: %s".formatted(
+                        process.exitValue(), new String(Files.readAllBytes(errors), StandardCharsets.UTF_8).strip()));
+            }
+            return parse(Files.readString(output, StandardCharsets.UTF_8));
+        } finally {
+            Files.deleteIfExists(output);
+            Files.deleteIfExists(errors);
+        }
+    }
+
+    private String executable() {
+        var windows = System.getProperty("os.name").toLowerCase(Locale.ROOT).startsWith("windows");
+        return windows && "lit".equals(properties.command()) ? "lit.cmd" : properties.command();
+    }
+
+    public static String parse(String json) throws IOException {
+        var pages = new ArrayList<String>();
+        for (JsonNode page : JSON.readTree(json).path("pages")) {
+            pages.add(page.path("text").asString("").strip());
+        }
+        if (pages.isEmpty()) {
+            throw new IOException("El OCR no devolvió ninguna página");
+        }
+        return String.join("\n", pages);
+    }
+}

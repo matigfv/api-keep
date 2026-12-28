@@ -8,7 +8,9 @@ import api.m2.file.entity.UserFileShare;
 import api.m2.file.enums.EventType;
 import api.m2.file.enums.FileActivityAction;
 import api.m2.file.enums.FileType;
+import api.m2.file.enums.OcrStatus;
 import api.m2.file.enums.SharePermission;
+import api.m2.file.events.PdfUploadedEvent;
 import api.m2.file.exceptions.BusinessException;
 import api.m2.file.exceptions.EntityAlreadyExistsException;
 import api.m2.file.exceptions.EntityNotFoundException;
@@ -27,6 +29,7 @@ import api.m2.file.repository.AppFileShareRepository;
 import api.m2.file.repository.FileActivityRepository;
 import api.m2.file.repository.FileRepository;
 import api.m2.file.repository.UserFileShareRepository;
+import api.m2.file.service.ocr.SearchableContent;
 import api.m2.file.service.storage.StorageAdapter;
 import api.m2.file.service.workspace.WorkspaceService;
 import api.m2.file.service.api.ApiRegistry;
@@ -52,6 +55,7 @@ import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.EnumSet;
@@ -79,6 +83,9 @@ public class FileService {
             EnumSet.of(SharePermission.READ, SharePermission.READ_WRITE);
     private static final Set<SharePermission> WRITE_GRANTING_PERMISSIONS =
             EnumSet.of(SharePermission.WRITE, SharePermission.READ_WRITE);
+    private static final int FULLTEXT_MIN_TERM_LENGTH = 3;
+    private static final Set<String> FULLTEXT_STOPWORDS = Set.of("about", "are", "com", "for", "from", "how",
+            "that", "the", "this", "was", "what", "when", "where", "who", "will", "with", "und", "www");
     private static final String RESTRICTED_WRITER_APP = "eva-client";
     private static final Duration EXPIRING_SHARE_REMINDER_WINDOW = Duration.ofHours(24);
 
@@ -341,11 +348,15 @@ public class FileService {
                 .contentType(contentType)
                 .checksum(checksum)
                 .content(searchableContent)
+                .ocrStatus(filename.toLowerCase(Locale.ROOT).endsWith(".pdf") ? OcrStatus.PENDING : null)
                 .location(target.toString())
                 .createdAt(now)
                 .updatedAt(now)
                 .build();
         fileRepository.save(entity);
+        if (entity.getOcrStatus() == OcrStatus.PENDING) {
+            eventPublisher.publishEvent(new PdfUploadedEvent(entity.getId()));
+        }
 
         FileDTO response = toResponseNode(entity);
         eventPublisher.publishEvent(new FileTreeChangedEvent(workspaceId, EventType.FILE_ADDED, response));
@@ -370,7 +381,7 @@ public class FileService {
         }
 
         try {
-            return new String(file.getBytes(), StandardCharsets.UTF_8);
+            return SearchableContent.fit(new String(file.getBytes(), StandardCharsets.UTF_8));
         } catch (IOException e) {
             log.warn("No se pudo extraer el contenido de texto de '{}' para búsqueda", filename, e);
             return null;
@@ -775,7 +786,9 @@ public class FileService {
             return List.of();
         }
 
-        List<FileEntity> matches = fileRepository.searchByWorkspaceIdAndQuery(workspaceId, query.trim());
+        String trimmed = query.trim();
+        List<FileEntity> matches = fileRepository.searchByWorkspaceIdAndQuery(
+                workspaceId, trimmed, toFullTextTerms(trimmed));
         Map<Long, FileEntity> byId = loadAncestors(matches);
 
         return matches.stream()
@@ -787,6 +800,14 @@ public class FileService {
                         .path(buildBreadcrumb(match, byId))
                         .build())
                 .toList();
+    }
+
+    private static String toFullTextTerms(String query) {
+        return Arrays.stream(query.split("[^\\p{L}\\p{M}\\p{N}_]+"))
+                .filter(term -> term.length() >= FULLTEXT_MIN_TERM_LENGTH)
+                .filter(term -> !FULLTEXT_STOPWORDS.contains(term.toLowerCase(Locale.ROOT)))
+                .map(term -> "+" + term + "*")
+                .collect(Collectors.joining(" "));
     }
 
     private Map<Long, FileEntity> loadAncestors(List<FileEntity> nodes) {

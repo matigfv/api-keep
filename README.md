@@ -7,6 +7,7 @@ A file storage and sharing backend, built with Spring Boot. Each workspace gets 
 - **File tree per workspace**: nested folders on local disk, addressed by an auto-created root (`Home`)
 - **Upload / download**: multipart upload (50MB app-level limit), single-file download, and on-the-fly zip download for folders
 - **Move, rename, delete**: full tree management, with descendants relocated automatically when a folder moves or is renamed
+- **Search**: by name, and by content of `.txt`/`.md` files and PDFs. PDF text is extracted in the background with [LiteParse](https://github.com/run-llama/liteparse) (`lit` on the `PATH`, or `OCR_COMMAND`; `OCR_ENABLED=false` turns it off)
 - **Checksums**: SHA-256 computed on upload and returned with file metadata
 - **App-to-app sharing**: grant another app (e.g. api-movements) `READ`/`WRITE`/`READ_WRITE` access to a specific file or folder, enforced on every read/write — a caller outside the file's own workspace only gets through if there's a matching grant
 - **Real-time updates**: WebSocket (STOMP/SockJS) push on upload, rename, move, and delete, so other sessions don't need to refetch the whole tree
@@ -15,7 +16,7 @@ A file storage and sharing backend, built with Spring Boot. Each workspace gets 
 - **API documentation**: Swagger/OpenAPI UI
 - **Database migrations**: Liquibase (`ddl-auto: none`)
 
-Not supported yet: image/video uploads (rejected by design — see Immich for photo storage in this suite), file versioning, trash/undo-delete, full-text search.
+Not supported yet: image/video uploads (rejected by design — see Immich for photo storage in this suite), file versioning, trash/undo-delete.
 
 ## Tech Stack
 

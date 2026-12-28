@@ -146,4 +146,21 @@ class UploadDedupTest {
         assertThat(result.name()).isEqualTo("Nuevo.txt");
         verify(fileRepository).save(any(FileEntity.class));
     }
+
+    @Test
+    void uploadFile_marksPdfsPendingAndAnnouncesThem() {
+        when(fileRepository.save(any(FileEntity.class))).thenAnswer(invocation -> {
+            FileEntity entity = invocation.getArgument(0);
+            entity.setId(99L);
+            return entity;
+        });
+        var multipartFile = new MockMultipartFile("file", "factura.pdf", "application/pdf", "%PDF".getBytes());
+
+        fileService.uploadFile(5L, null, multipartFile);
+
+        var saved = org.mockito.ArgumentCaptor.forClass(FileEntity.class);
+        verify(fileRepository).save(saved.capture());
+        assertThat(saved.getValue().getOcrStatus()).isEqualTo(api.m2.file.enums.OcrStatus.PENDING);
+        verify(eventPublisher).publishEvent(new api.m2.file.events.PdfUploadedEvent(99L));
+    }
 }
