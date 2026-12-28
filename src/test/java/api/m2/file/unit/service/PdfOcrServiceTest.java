@@ -134,6 +134,18 @@ class PdfOcrServiceTest {
     }
 
     @Test
+    void reprocess_marksUnprocessedPdfsAndQueuesThem() throws Exception {
+        when(fileRepository.findIdsByOcrStatus(OcrStatus.PENDING)).thenReturn(List.of(1L));
+        pending(Files.writeString(tempDir.resolve("a.pdf"), "pdf"));
+        when(reader.read(any(Path.class))).thenReturn("texto");
+
+        assertThat(service.reprocess().queued()).isEqualTo(1);
+
+        verify(fileRepository).markUnprocessedPdfsAsPending();
+        verify(fileRepository, timeout(2000)).saveOcrResult(1L, "texto", OcrStatus.DONE);
+    }
+
+    @Test
     void disabled_doesNothing() {
         service.shutdown();
         service = service(false);

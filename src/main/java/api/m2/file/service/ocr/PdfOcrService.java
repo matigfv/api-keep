@@ -4,6 +4,8 @@ import api.m2.file.configuration.properties.OcrProperties;
 import api.m2.file.entity.FileEntity;
 import api.m2.file.enums.OcrStatus;
 import api.m2.file.events.PdfUploadedEvent;
+import api.m2.file.exceptions.BusinessException;
+import api.m2.file.record.OcrReprocessResponse;
 import api.m2.file.repository.FileRepository;
 import api.m2.file.service.storage.StorageAdapter;
 import jakarta.annotation.PreDestroy;
@@ -11,6 +13,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
@@ -19,6 +22,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -43,6 +47,17 @@ public class PdfOcrService {
         if (properties.enabled()) {
             fileRepository.findIdsByOcrStatus(OcrStatus.PENDING).forEach(this::submit);
         }
+    }
+
+    @PreAuthorize("hasRole('ADMIN')")
+    public OcrReprocessResponse reprocess() {
+        if (!properties.enabled()) {
+            throw new BusinessException("El OCR está deshabilitado");
+        }
+        fileRepository.markUnprocessedPdfsAsPending();
+        List<Long> ids = fileRepository.findIdsByOcrStatus(OcrStatus.PENDING);
+        ids.forEach(this::submit);
+        return new OcrReprocessResponse(ids.size());
     }
 
     public void submit(Long fileId) {

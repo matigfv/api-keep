@@ -9,8 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - Uploaded PDFs are searchable by their text: OCR with LiteParse (first 50 pages) runs in the
-  background, one file at a time, after the upload commits. PDFs uploaded earlier are not processed.
+  background, one file at a time, after the upload commits.
   Settings: `OCR_ENABLED`, `OCR_COMMAND`, `OCR_TIMEOUT`.
+- `POST /v1/folders/ocr/reprocess` (ADMIN): queues earlier PDFs and failed ones for OCR.
 - `files.ocr_status`, `files.content` widened to `MEDIUMTEXT` with a `FULLTEXT` index.
 
 ### Changed

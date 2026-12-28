@@ -1,5 +1,7 @@
 package api.m2.file.controller;
 
+import api.m2.file.record.OcrReprocessResponse;
+import api.m2.file.service.ocr.PdfOcrService;
 import api.m2.file.record.CreateFolderRequest;
 import api.m2.file.record.DownloadableFile;
 import api.m2.file.record.FileActivityResponse;
@@ -47,6 +49,23 @@ import java.util.List;
 public class FileController {
 
     private final FileService fileService;
+    private final PdfOcrService pdfOcrService;
+
+    @Operation(
+            summary = "Reprocesar el OCR de PDFs ya subidos",
+            description = "Encola los PDFs de todos los workspaces que no tienen OCR o donde falló. "
+                    + "Se procesan de a uno en segundo plano.",
+            responses = {
+                    @ApiResponse(responseCode = "202", description = "PDFs encolados"),
+                    @ApiResponse(responseCode = "400", description = "El OCR está deshabilitado", content = @Content),
+                    @ApiResponse(responseCode = "403", description = "Requiere rol ADMIN", content = @Content),
+            }
+    )
+    @PostMapping("/ocr/reprocess")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    public OcrReprocessResponse reprocessOcr() {
+        return pdfOcrService.reprocess();
+    }
 
     @Operation(
             summary = "Obtener el árbol de archivos del workspace",
