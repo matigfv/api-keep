@@ -200,8 +200,11 @@ public class FileService {
     public FileDTO getSubtree(Long id) {
         FileEntity root = requireFileWithReadAccess(id, userService.getMe().id());
 
-        Map<Long, List<FileEntity>> childrenByParentId = childrenByParentId(root.getWorkspaceId());
-        return fileDTOMapper.toFileDTO(root, childrenByParentId, Map.of());
+        return subtreeOf(root);
+    }
+
+    public FileDTO subtreeOf(FileEntity root) {
+        return fileDTOMapper.toFileDTO(root, childrenByParentId(root.getWorkspaceId()), Map.of());
     }
 
     public WorkspaceUsageResponse getWorkspaceUsage(Long workspaceId) {
@@ -234,8 +237,10 @@ public class FileService {
 
 
     public DownloadableFile downloadFile(Long id) {
-        FileEntity file = requireFileWithReadAccess(id, userService.getMe().id());
+        return download(requireFileWithReadAccess(id, userService.getMe().id()));
+    }
 
+    public DownloadableFile download(FileEntity file) {
         Path location = validateWithinBasePath(Path.of(file.getLocation()));
 
         if (file.getType() == FileType.FOLDER) {
@@ -321,6 +326,18 @@ public class FileService {
 
         FileEntity parent = resolveParent(workspaceId, parentId, owner);
         verifyRestrictedAppCanWriteIn(parent.getId());
+        return store(parent, owner.id(), owner.email(), file);
+    }
+
+    /** Upload on behalf of a connection: the caller has already checked it may write in the folder. */
+    public FileDTO storeUpload(FileEntity parent, Long ownerId, String actor, MultipartFile file) {
+        validateUploadableFile(file);
+        validateWorkspaceQuota(parent.getWorkspaceId(), file.getSize());
+        return store(parent, ownerId, actor, file);
+    }
+
+    private FileDTO store(FileEntity parent, Long ownerId, String actor, MultipartFile file) {
+        Long workspaceId = parent.getWorkspaceId();
         Path targetDirectory = Path.of(parent.getLocation());
 
         String originalFilename = Path.of(Objects.requireNonNull(file.getOriginalFilename())).getFileName().toString();
@@ -354,7 +371,7 @@ public class FileService {
         LocalDateTime now = LocalDateTime.now();
         FileEntity entity = FileEntity.builder()
                 .parentId(parent.getId())
-                .ownerId(owner.id())
+                .ownerId(ownerId)
                 .workspaceId(workspaceId)
                 .name(filename)
                 .type(FileType.FILE)
@@ -375,7 +392,7 @@ public class FileService {
         FileDTO response = toResponseNode(entity);
         eventPublisher.publishEvent(new FileTreeChangedEvent(workspaceId, EventType.FILE_ADDED, response));
         fileActivityLogService.record(entity.getId(), workspaceId, FileActivityAction.UPLOADED,
-                entity.getName(), owner.id(), owner.email(), null);
+                entity.getName(), ownerId, actor, null);
         return response;
     }
 

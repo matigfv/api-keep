@@ -47,6 +47,8 @@ public class SecurityConfiguration {
                         ).permitAll()
                         .requestMatchers("/actuator/health", "/actuator/info", "/actuator/prometheus", "/actuator/metrics").permitAll()
                         .requestMatchers("/actuator/**").hasRole("ADMIN")
+                        // the API key is checked in ConnectedService
+                        .requestMatchers("/v1/connected/**").permitAll()
                         .requestMatchers("/v1/onboarding/**").hasAnyRole("ADMIN", "FAMILY", "GUEST")
                         .requestMatchers("/v1/**").hasAnyRole("ADMIN", "FAMILY")
                         .anyRequest().authenticated())
