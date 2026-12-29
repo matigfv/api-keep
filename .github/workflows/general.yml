@@ -12,6 +12,7 @@ jobs:
   test:
     name: Test & Checkstyle
     runs-on: ubuntu-latest
+    timeout-minutes: 20
 
     steps:
       - name: Checkout
@@ -104,9 +105,9 @@ jobs:
 
   tag:
     name: Tag Release
-    needs: [build]
+    needs: [test, build]
     runs-on: ubuntu-latest
-    if: github.ref_name == 'main'
+    if: github.ref_name == 'main' && github.event_name == 'push'
     permissions:
       contents: write
 
