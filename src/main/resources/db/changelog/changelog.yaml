@@ -38,3 +38,6 @@ databaseChangeLog:
   - include:
       file: 013__add_pdf_ocr_search.sql
       relativeToChangelogFile: true
+  - include:
+      file: 014__add_file_expiry.sql
+      relativeToChangelogFile: true

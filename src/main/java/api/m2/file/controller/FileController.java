@@ -1,5 +1,6 @@
 package api.m2.file.controller;
 
+import api.m2.file.record.SetExpirationRequest;
 import api.m2.file.record.OcrReprocessResponse;
 import api.m2.file.service.ocr.PdfOcrService;
 import api.m2.file.record.CreateFolderRequest;
@@ -128,6 +129,18 @@ public class FileController {
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.maxAge(THUMBNAIL_CACHE).cachePrivate())
                 .body(new FileSystemResource(fileService.getThumbnail(id)));
+    }
+
+    @Operation(summary = "Definir o quitar (`null`) la fecha de vencimiento de un archivo")
+    @PatchMapping("/{id}/expiration")
+    public FileDTO setExpiration(@PathVariable Long id, @RequestBody SetExpirationRequest request) {
+        return fileService.setExpiration(id, request.expiresOn());
+    }
+
+    @Operation(summary = "Archivos vencidos o por vencer en los próximos 60 días")
+    @GetMapping("/expiring")
+    public List<FileDTO> listExpiring(@RequestParam Long workspaceId) {
+        return fileService.listExpiring(workspaceId);
     }
 
     @Operation(

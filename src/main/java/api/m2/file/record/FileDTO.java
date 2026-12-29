@@ -1,6 +1,7 @@
 package api.m2.file.record;
 
 import api.m2.file.enums.FileType;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import lombok.Builder;
@@ -26,7 +27,8 @@ public record FileDTO(
             LocalDateTime lastAccessedAt,
             String folderColor,
             String folderIcon,
-            int sharedWithUserCount
+            int sharedWithUserCount,
+            LocalDate expiresOn
     ) {
     }
 }

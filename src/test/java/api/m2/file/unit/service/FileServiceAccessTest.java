@@ -112,6 +112,24 @@ class FileServiceAccessTest {
     }
 
     @Test
+    void setExpiration_storesTheDateOnAFile() {
+        FileEntity file = FileEntity.builder().id(6L).workspaceId(5L).type(FileType.FILE).name("dni.pdf").build();
+        when(fileRepository.findById(6L)).thenReturn(Optional.of(file));
+
+        fileService.setExpiration(6L, java.time.LocalDate.of(2027, 1, 31));
+
+        assertThat(file.getExpiresOn()).isEqualTo(java.time.LocalDate.of(2027, 1, 31));
+    }
+
+    @Test
+    void setExpiration_rejectsFolders() {
+        when(fileRepository.findById(2L)).thenReturn(Optional.of(folder(2L, null)));
+
+        assertThatThrownBy(() -> fileService.setExpiration(2L, java.time.LocalDate.now()))
+                .isInstanceOf(api.m2.file.exceptions.BusinessException.class);
+    }
+
+    @Test
     void createFolder_deniesEvaOutsideSharedFoldersEvenForMembers() {
         FileEntity parent = folder(2L, null);
         when(fileRepository.findById(2L)).thenReturn(Optional.of(parent));

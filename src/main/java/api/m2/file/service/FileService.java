@@ -54,6 +54,7 @@ import java.security.DigestInputStream;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -80,6 +81,7 @@ public class FileService {
     private static final String CHECKSUM_ALGORITHM = "SHA-256";
     private static final int TRASH_RETENTION_DAYS = 1;
     private static final int DEFAULT_RECENT_LIMIT = 20;
+    private static final int EXPIRING_WINDOW_DAYS = 60;
     private static final Set<String> TEXT_SEARCHABLE_EXTENSIONS = Set.of(".txt", ".md");
     private static final Set<SharePermission> READ_GRANTING_PERMISSIONS =
             EnumSet.of(SharePermission.READ, SharePermission.READ_WRITE);
@@ -784,6 +786,7 @@ public class FileService {
                         .lastAccessedAt(entity.getLastAccessedAt())
                         .folderColor(entity.getFolderColor())
                         .folderIcon(entity.getFolderIcon())
+                        .expiresOn(entity.getExpiresOn())
                         .sharedWithUserCount(sharedWithUserCount)
                         .build())
                 .build();
@@ -879,6 +882,29 @@ public class FileService {
         fileRepository.save(entity);
 
         return toResponseNode(entity);
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public FileDTO setExpiration(Long id, LocalDate expiresOn) {
+        FileEntity entity = requireFileWithWriteAccess(id, userService.getMe().id());
+        if (entity.getType() != FileType.FILE) {
+            throw new BusinessException("Solo los archivos tienen vencimiento");
+        }
+
+        entity.setExpiresOn(expiresOn);
+        entity.setUpdatedAt(LocalDateTime.now());
+        fileRepository.save(entity);
+
+        return toResponseNode(entity);
+    }
+
+    /** Files already expired or expiring within the window, soonest first. */
+    public List<FileDTO> listExpiring(Long workspaceId) {
+        var owner = userService.getMe();
+        workspaceService.verifyUserIsMemberOfWorkspace(workspaceId, owner.id());
+
+        return toResponseNodes(fileRepository.findByWorkspaceIdAndDeletedAtIsNullAndExpiresOnLessThanEqualOrderByExpiresOn(
+                workspaceId, LocalDate.now().plusDays(EXPIRING_WINDOW_DAYS)));
     }
 
     @Transactional(rollbackFor = Exception.class)

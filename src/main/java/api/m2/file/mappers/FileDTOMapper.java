@@ -53,6 +53,7 @@ public interface FileDTOMapper {
                         .folderColor(file.getFolderColor())
                         .folderIcon(file.getFolderIcon())
                         .sharedWithUserCount((int) sharedWithUserCount)
+                        .expiresOn(file.getExpiresOn())
                         .build())
                 .build();
     }

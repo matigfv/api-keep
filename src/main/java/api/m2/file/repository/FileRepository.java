@@ -2,6 +2,7 @@ package api.m2.file.repository;
 
 import api.m2.file.entity.FileEntity;
 import api.m2.file.enums.OcrStatus;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -58,6 +59,9 @@ public interface FileRepository extends JpaRepository<FileEntity, Long> {
     void saveOcrResult(@Param("id") Long id, @Param("content") String content, @Param("status") OcrStatus status);
 
     List<FileEntity> findByWorkspaceIdAndDeletedAtIsNullAndFavoriteTrue(Long workspaceId);
+
+    List<FileEntity> findByWorkspaceIdAndDeletedAtIsNullAndExpiresOnLessThanEqualOrderByExpiresOn(
+            Long workspaceId, LocalDate limit);
 
     List<FileEntity> findByWorkspaceIdAndDeletedAtIsNullAndLastAccessedAtIsNotNullOrderByLastAccessedAtDesc(
             Long workspaceId, Pageable pageable);

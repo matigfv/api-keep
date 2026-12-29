@@ -12,6 +12,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 import lombok.AllArgsConstructor;
@@ -80,6 +81,9 @@ public class FileEntity {
 
     @Column(name = "folder_icon", length = 32)
     private String folderIcon;
+
+    @Column(name = "expires_on")
+    private LocalDate expiresOn;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
