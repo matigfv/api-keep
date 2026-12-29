@@ -16,7 +16,6 @@ import java.time.Duration;
 public class CacheConfiguration {
 
     public static final String USER_CACHE = "user";
-    public static final String APIS_CACHE = "apis";
     private static final String KEY_PREFIX = "api-keep-sharing:";
     private static final Duration IDENTITY_TTL = Duration.ofHours(5);
 
@@ -27,7 +26,6 @@ public class CacheConfiguration {
         return RedisCacheManager.builder(connectionFactory)
                 .cacheDefaults(baseCacheConfig().disableCachingNullValues())
                 .withCacheConfiguration(USER_CACHE, identityConfig.entryTtl(IDENTITY_TTL))
-                .withCacheConfiguration(APIS_CACHE, identityConfig.entryTtl(IDENTITY_TTL))
                 .build();
     }
 

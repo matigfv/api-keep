@@ -1,6 +1,6 @@
 # api-keep
 
-A file storage and sharing backend, built with Spring Boot. Each workspace gets its own file/folder tree on disk, with real-time updates over WebSocket and app-to-app sharing grants. User identity and workspace membership are delegated to [api-identity](https://github.com/matiasferrerovilas/api-identity) — this service only owns files and folders.
+A file storage and sharing backend, built with Spring Boot. Each workspace gets its own file/folder tree on disk, with real-time updates over WebSocket and API-key connections for other systems. User identity and workspace membership are delegated to [api-identity](https://github.com/matiasferrerovilas/api-identity) — this service only owns files and folders.
 
 ## Features
 
@@ -9,10 +9,9 @@ A file storage and sharing backend, built with Spring Boot. Each workspace gets 
 - **Move, rename, delete**: full tree management, with descendants relocated automatically when a folder moves or is renamed
 - **Search**: by name, and by content of `.txt`/`.md` files and PDFs. PDF text is extracted in the background with [LiteParse](https://github.com/run-llama/liteparse) (`lit` on the `PATH`, or `OCR_COMMAND`; `OCR_ENABLED=false` turns it off)
 - **Checksums**: SHA-256 computed on upload and returned with file metadata
-- **App-to-app sharing**: grant another app (e.g. api-movements) `READ`/`WRITE`/`READ_WRITE` access to a specific file or folder, enforced on every read/write — a caller outside the file's own workspace only gets through if there's a matching grant
+- **API connections**: an admin generates an API key that grants another system `READ` or `READ_WRITE` access to specific folders (`/v1/connected`, `X-API-Key` header)
 - **Real-time updates**: WebSocket (STOMP/SockJS) push on upload, rename, move, and delete, so other sessions don't need to refetch the whole tree
-- **Cross-app events**: sharing a file publishes to RabbitMQ (`file-sharing.topic`) so other services can react
-- **User authentication**: Keycloak OAuth2 / JWT (RS256) resource server; the calling app itself is identified from the JWT's `app` claim (set per-client in Keycloak), not a client-supplied header
+- **User authentication**: Keycloak OAuth2 / JWT (RS256) resource server
 - **API documentation**: Swagger/OpenAPI UI
 - **Database migrations**: Liquibase (`ddl-auto: none`)
 
@@ -120,8 +119,6 @@ All endpoints are under `/v1` and require a valid Keycloak-issued JWT.
 | PATCH | `/v1/folders/{id}` | Rename a file/folder |
 | PATCH | `/v1/folders/{id}/move` | Move a file/folder to a new parent |
 | DELETE | `/v1/folders/{id}` | Delete a file/folder |
-| POST | `/v1/shares` | Share a file/folder with another app |
-| GET | `/v1/shares?fileId=` | List an app's shares for a file |
 | GET/PUT | `/v1/settings/defaults/{key}` | Per-user default settings |
 | GET | `/v1/users/me` | Current authenticated user |
 | POST/GET | `/v1/workspace` | Workspace creation/listing (proxied to api-identity) |

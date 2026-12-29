@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Removed
+- **Breaking:** app-to-app sharing: `/v1/shares`, `shareWith` in the folder tree, the
+  `file.shared` event and the `eva-client` write restriction. Use API connections instead. The
+  `app_file_shares` table is left in place.
+
 ### Added
 - Uploaded PDFs are searchable by their text: OCR with LiteParse (first 50 pages) runs in the
   background, one file at a time, after the upload commits.

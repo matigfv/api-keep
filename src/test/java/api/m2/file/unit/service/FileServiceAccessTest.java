@@ -143,6 +143,18 @@ class FileServiceAccessTest {
     }
 
     @Test
+    void deleteNode_deniesWriteWhenTheUserShareOnlyGrantsRead() {
+        FileEntity file = fileAt("doc.txt");
+        when(fileRepository.findById(1L)).thenReturn(Optional.of(file));
+        denyNativeMembership();
+        when(userFileShareRepository.findByFileIdAndSharedWithUserId(1L, 1L))
+                .thenReturn(Optional.of(userShareWith(1L, SharePermission.READ, null)));
+
+        assertThatThrownBy(() -> fileService.deleteNode(1L))
+                .isInstanceOf(PermissionDeniedException.class);
+    }
+
+    @Test
     void downloadFile_allowsReadWhenSharedDirectlyWithTheUser() {
         FileEntity file = fileAt("doc.txt");
         when(fileRepository.findById(1L)).thenReturn(Optional.of(file));
