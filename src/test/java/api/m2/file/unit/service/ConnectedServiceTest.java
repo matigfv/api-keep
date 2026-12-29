@@ -86,6 +86,18 @@ class ConnectedServiceTest {
     }
 
     @Test
+    void uploadsOnBehalfOfTheConnectionBelowAWritableFolder() {
+        share(SharePermission.READ_WRITE);
+        var sub = node(5L, SHARED, FileType.FOLDER);
+        when(files.findById(5L)).thenReturn(Optional.of(sub));
+        var upload = mock(MultipartFile.class);
+
+        service.upload("key", 5L, upload);
+
+        verify(fileService).storeUpload(sub, 7L, "Movements", upload);
+    }
+
+    @Test
     void readOnlyFolderRejectsUploads() {
         var upload = mock(MultipartFile.class);
 
