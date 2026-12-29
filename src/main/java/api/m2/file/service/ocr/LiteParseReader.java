@@ -10,6 +10,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -20,6 +21,8 @@ import java.util.concurrent.TimeUnit;
 public class LiteParseReader {
 
     private static final String MAX_PAGES = "50";
+    // One page, with someone waiting: far shorter than the OCR timeout.
+    private static final Duration RENDER_TIMEOUT = Duration.ofSeconds(30);
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
     private final OcrProperties properties;
@@ -28,7 +31,7 @@ public class LiteParseReader {
         Path output = Files.createTempFile("keep-ocr", ".json");
         Path errors = Files.createTempFile("keep-ocr", ".log");
         try {
-            run(output, errors, "parse", pdf.toString(), "--format", "json", "--quiet",
+            run(properties.timeout(), output, errors, "parse", pdf.toString(), "--format", "json", "--quiet",
                     "--num-workers", "1", "--max-pages", MAX_PAGES, "--continue-on-page-error");
             return parse(Files.readString(output, StandardCharsets.UTF_8));
         } finally {
@@ -42,7 +45,7 @@ public class LiteParseReader {
         Path output = Files.createTempFile("keep-thumb", ".out");
         Path errors = Files.createTempFile("keep-thumb", ".log");
         try {
-            run(output, errors, "screenshot", pdf.toString(), "-o", directory.toString(),
+            run(RENDER_TIMEOUT, output, errors, "screenshot", pdf.toString(), "-o", directory.toString(),
                     "--target-pages", "1", "--dpi", "50", "--quiet");
         } finally {
             Files.deleteIfExists(output);
@@ -50,7 +53,7 @@ public class LiteParseReader {
         }
     }
 
-    private void run(Path output, Path errors, String... arguments) throws IOException, InterruptedException {
+    private void run(Duration timeout, Path output, Path errors, String... arguments) throws IOException, InterruptedException {
         var command = new ArrayList<String>();
         command.add(executable());
         command.addAll(List.of(arguments));
@@ -59,8 +62,8 @@ public class LiteParseReader {
                 .redirectError(errors.toFile())
                 .start();
         try {
-            if (!process.waitFor(properties.timeout().toMillis(), TimeUnit.MILLISECONDS)) {
-                throw new IOException("El OCR superó el tiempo máximo de " + properties.timeout());
+            if (!process.waitFor(timeout.toMillis(), TimeUnit.MILLISECONDS)) {
+                throw new IOException("El OCR superó el tiempo máximo de " + timeout);
             }
         } finally {
             if (process.isAlive()) {

@@ -13,6 +13,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
@@ -20,6 +21,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
@@ -54,6 +56,17 @@ class ThumbnailServiceTest {
 
         service.delete(7L);
         assertThat(first).doesNotExist();
+    }
+
+    @Test
+    void aPdfThatCannotBeRenderedIsNotRetried() throws Exception {
+        doThrow(new IOException("broken")).when(reader).renderFirstPage(any(), any());
+        var file = FileEntity.builder().id(9L).contentType("application/pdf").location("x.pdf").build();
+
+        assertThatThrownBy(() -> service.thumbnail(file)).isInstanceOf(EntityNotFoundException.class);
+        assertThatThrownBy(() -> service.thumbnail(file)).isInstanceOf(EntityNotFoundException.class);
+
+        verify(reader, times(1)).renderFirstPage(any(), any());
     }
 
     @Test
