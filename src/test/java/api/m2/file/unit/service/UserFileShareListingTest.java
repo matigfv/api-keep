@@ -10,7 +10,6 @@ import api.m2.file.enums.FileType;
 import api.m2.file.enums.SharePermission;
 import api.m2.file.mappers.FileDTOMapper;
 import api.m2.file.record.events.UserFileShareEvent;
-import api.m2.file.repository.AppFileShareRepository;
 import api.m2.file.repository.FileRepository;
 import api.m2.file.repository.UserFileShareRepository;
 import api.m2.file.repository.FileActivityRepository;
@@ -18,7 +17,6 @@ import api.m2.file.mappers.FileActivityMapper;
 import api.m2.file.record.FileDTO;
 import api.m2.file.service.FileActivityLogService;
 import api.m2.file.service.FileService;
-import api.m2.file.service.SourceAppResolver;
 import api.m2.file.service.UserService;
 import api.m2.file.service.storage.LocalFsStorageAdapter;
 import api.m2.file.service.workspace.WorkspaceService;
@@ -55,8 +53,6 @@ class UserFileShareListingTest {
     @Mock
     FileRepository fileRepository;
     @Mock
-    AppFileShareRepository appFileShareRepository;
-    @Mock
     UserFileShareRepository userFileShareRepository;
     @Mock
     UserService userService;
@@ -83,18 +79,16 @@ class UserFileShareListingTest {
         StorageProperties storageProperties = new StorageProperties(tempDir.toString(), DataSize.ofMegabytes(50), DataSize.ofGigabytes(5));
         fileService = new FileService(
                 fileRepository,
-                appFileShareRepository,
                 userFileShareRepository,
                 storageProperties,
                 new LocalFsStorageAdapter(),
                 fileDTOMapper,
                 userService,
                 workspaceService,
-                new SourceAppResolver(),
                 eventPublisher,
                 fileActivityRepository,
                 fileActivityMapper,
-                fileActivityLogService, org.mockito.Mockito.mock(api.m2.file.service.api.ApiRegistry.class),
+                fileActivityLogService,
                 mock(ThumbnailService.class));
         when(userService.getMe()).thenReturn(new UserMe(1L, "user@example.com", "Nombre", "Apellido", "PERSONAL", null));
     }

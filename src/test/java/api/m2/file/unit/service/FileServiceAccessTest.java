@@ -3,21 +3,18 @@ package api.m2.file.unit.service;
 import api.m2.file.service.thumbnail.ThumbnailService;
 import api.m2.file.clients.identity.response.UserMe;
 import api.m2.file.configuration.properties.StorageProperties;
-import api.m2.file.entity.AppFileShare;
 import api.m2.file.entity.FileEntity;
 import api.m2.file.entity.UserFileShare;
 import api.m2.file.enums.FileType;
 import api.m2.file.enums.SharePermission;
 import api.m2.file.exceptions.PermissionDeniedException;
 import api.m2.file.mappers.FileDTOMapper;
-import api.m2.file.repository.AppFileShareRepository;
 import api.m2.file.repository.UserFileShareRepository;
 import api.m2.file.repository.FileActivityRepository;
 import api.m2.file.mappers.FileActivityMapper;
 import api.m2.file.repository.FileRepository;
 import api.m2.file.service.FileActivityLogService;
 import api.m2.file.service.FileService;
-import api.m2.file.service.SourceAppResolver;
 import api.m2.file.service.UserService;
 import api.m2.file.service.storage.LocalFsStorageAdapter;
 import api.m2.file.service.workspace.WorkspaceService;
@@ -45,7 +42,6 @@ import java.util.Optional;
 import static org.mockito.Mockito.mock;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doThrow;
@@ -54,14 +50,9 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class FileServiceAccessTest {
 
-    private static final String CALLING_APP = "api-movements";
 
     @Mock
-    api.m2.file.service.api.ApiRegistry apiRegistry;
-    @Mock
     FileRepository fileRepository;
-    @Mock
-    AppFileShareRepository appFileShareRepository;
     @Mock
     UserFileShareRepository userFileShareRepository;
     @Mock
@@ -89,20 +80,16 @@ class FileServiceAccessTest {
         StorageProperties storageProperties = new StorageProperties(tempDir.toString(), DataSize.ofMegabytes(50), DataSize.ofGigabytes(5));
         fileService = new FileService(
                 fileRepository,
-                appFileShareRepository,
                 userFileShareRepository,
                 storageProperties,
                 new LocalFsStorageAdapter(),
                 fileDTOMapper,
                 userService,
                 workspaceService,
-                new SourceAppResolver(),
                 eventPublisher,
                 fileActivityRepository,
                 fileActivityMapper,
-                fileActivityLogService, apiRegistry, mock(ThumbnailService.class));
-        org.mockito.Mockito.lenient().when(apiRegistry.idOf(CALLING_APP)).thenReturn(Optional.of(10L));
-        org.mockito.Mockito.lenient().when(apiRegistry.idOf("eva-client")).thenReturn(Optional.of(20L));
+                fileActivityLogService, mock(ThumbnailService.class));
         when(userService.getMe()).thenReturn(new UserMe(1L, "user@example.com", "Nombre", "Apellido", "PERSONAL", null));
     }
 
@@ -129,39 +116,6 @@ class FileServiceAccessTest {
                 .isInstanceOf(api.m2.file.exceptions.BusinessException.class);
     }
 
-    @Test
-    void createFolder_deniesEvaOutsideSharedFoldersEvenForMembers() {
-        FileEntity parent = folder(2L, null);
-        when(fileRepository.findById(2L)).thenReturn(Optional.of(parent));
-        doNothing().when(workspaceService).verifyUserIsMemberOfWorkspace(5L, 1L);
-        when(appFileShareRepository.findByFileIdAndApiId(2L, 20L)).thenReturn(Optional.empty());
-        authenticateAsClient("eva-client");
-
-        assertThatThrownBy(() -> fileService.createFolder(5L, 2L, "nueva"))
-                .isInstanceOf(PermissionDeniedException.class);
-        assertThat(tempDir.resolve("nueva")).doesNotExist();
-    }
-
-    @Test
-    void createFolder_allowsEvaBelowASharedFolder() {
-        FileEntity child = folder(3L, 2L);
-        when(fileRepository.findById(3L)).thenReturn(Optional.of(child));
-        doNothing().when(workspaceService).verifyUserIsMemberOfWorkspace(5L, 1L);
-        when(appFileShareRepository.findByFileIdAndApiId(3L, 20L)).thenReturn(Optional.empty());
-        when(appFileShareRepository.findByFileIdAndApiId(2L, 20L)).thenReturn(Optional.of(
-                AppFileShare.builder().fileId(2L).apiName("eva-client").permission(SharePermission.WRITE).build()));
-        authenticateAsClient("eva-client");
-        when(fileRepository.save(any(FileEntity.class))).thenAnswer(invocation -> {
-            FileEntity saved = invocation.getArgument(0);
-            saved.setId(4L);
-            return saved;
-        });
-
-        fileService.createFolder(5L, 3L, "nueva");
-
-        assertThat(tempDir.resolve("nueva")).isDirectory();
-    }
-
     private FileEntity folder(Long id, Long parentId) {
         return FileEntity.builder().id(id).parentId(parentId).workspaceId(5L).name("f" + id)
                 .type(FileType.FOLDER).location(tempDir.toString()).build();
@@ -183,67 +137,9 @@ class FileServiceAccessTest {
         FileEntity file = fileAt("doc.txt");
         when(fileRepository.findById(1L)).thenReturn(Optional.of(file));
         denyNativeMembership();
-        when(appFileShareRepository.findByFileIdAndApiId(1L, 10L)).thenReturn(Optional.empty());
-        authenticateAsClient(CALLING_APP);
 
         assertThatThrownBy(() -> fileService.downloadFile(1L))
                 .isInstanceOf(PermissionDeniedException.class);
-    }
-
-    @Test
-    void downloadFile_deniesReadWhenShareOnlyGrantsWrite() {
-        FileEntity file = fileAt("doc.txt");
-        when(fileRepository.findById(1L)).thenReturn(Optional.of(file));
-        denyNativeMembership();
-        when(appFileShareRepository.findByFileIdAndApiId(1L, 10L))
-                .thenReturn(Optional.of(shareWith(SharePermission.WRITE)));
-        authenticateAsClient(CALLING_APP);
-
-        assertThatThrownBy(() -> fileService.downloadFile(1L))
-                .isInstanceOf(PermissionDeniedException.class);
-    }
-
-    @Test
-    void downloadFile_allowsReadWhenSharedWithReadPermission() {
-        FileEntity file = fileAt("doc.txt");
-        when(fileRepository.findById(1L)).thenReturn(Optional.of(file));
-        denyNativeMembership();
-        when(appFileShareRepository.findByFileIdAndApiId(1L, 10L))
-                .thenReturn(Optional.of(shareWith(SharePermission.READ)));
-        authenticateAsClient(CALLING_APP);
-
-        var result = fileService.downloadFile(1L);
-
-        assertThat(result.filename()).isEqualTo("doc.txt");
-    }
-
-    @Test
-    void deleteNode_deniesWriteWhenShareOnlyGrantsRead() {
-        FileEntity file = fileAt("doc.txt");
-        when(fileRepository.findById(1L)).thenReturn(Optional.of(file));
-        denyNativeMembership();
-        when(appFileShareRepository.findByFileIdAndApiId(1L, 10L))
-                .thenReturn(Optional.of(shareWith(SharePermission.READ)));
-        authenticateAsClient(CALLING_APP);
-
-        assertThatThrownBy(() -> fileService.deleteNode(1L))
-                .isInstanceOf(PermissionDeniedException.class);
-        assertThat(Files.exists(Path.of(file.getLocation()))).isTrue();
-    }
-
-    @Test
-    void deleteNode_allowsWriteWhenSharedWithReadWritePermission() {
-        FileEntity file = fileAt("doc.txt");
-        when(fileRepository.findById(1L)).thenReturn(Optional.of(file));
-        denyNativeMembership();
-        when(appFileShareRepository.findByFileIdAndApiId(1L, 10L))
-                .thenReturn(Optional.of(shareWith(SharePermission.READ_WRITE)));
-        authenticateAsClient(CALLING_APP);
-
-        fileService.deleteNode(1L);
-
-        assertThat(file.getDeletedAt()).isNotNull();
-        assertThat(Files.exists(Path.of(file.getLocation()))).isTrue();
     }
 
     @Test
@@ -394,10 +290,6 @@ class FileServiceAccessTest {
     private void denyNativeMembership() {
         doThrow(new PermissionDeniedException("No tienes permiso para operar sobre este recurso"))
                 .when(workspaceService).verifyUserIsMemberOfWorkspace(anyLong(), anyLong());
-    }
-
-    private AppFileShare shareWith(SharePermission permission) {
-        return AppFileShare.builder().id(9L).fileId(1L).apiName(CALLING_APP).permission(permission).createdBy(1L).build();
     }
 
     private static void authenticateAsClient(String app) {

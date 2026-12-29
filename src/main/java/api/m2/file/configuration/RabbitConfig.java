@@ -20,7 +20,6 @@ import java.util.Optional;
 @Configuration
 public class RabbitConfig {
     public static final String AMQ_TOPIC_EXCHANGE = "file-sharing.topic";
-    public static final String ROUTING_KEY_FILE_SHARED = "file.shared";
 
     public static final String IDENTITY_TOPIC_EXCHANGE = "identity.topic";
     public static final String QUEUE_INVITATION_RECEIVED = "keep.invitation.received";

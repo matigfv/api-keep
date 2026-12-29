@@ -13,34 +13,25 @@ import org.mapstruct.ReportingPolicy;
 public interface FileDTOMapper {
 
     default FileDTO toFileDTO(FileEntity file, Map<Long, List<FileEntity>> childrenByParentId,
-                               Map<Long, List<String>> shareWithByFileId) {
-        return toFileDTO(file, childrenByParentId, shareWithByFileId, Map.of());
-    }
-
-    default FileDTO toFileDTO(FileEntity file, Map<Long, List<FileEntity>> childrenByParentId,
-                               Map<Long, List<String>> shareWithByFileId,
                                Map<Long, Long> sharedWithUserCountByFileId) {
         List<FileDTO> children = file.getType() == FileType.FOLDER
                 ? childrenByParentId.getOrDefault(file.getId(), List.of())
                         .stream()
                         .sorted(Comparator.comparing(FileEntity::getName))
-                        .map(child -> toFileDTO(child, childrenByParentId, shareWithByFileId, sharedWithUserCountByFileId))
+                        .map(child -> toFileDTO(child, childrenByParentId, sharedWithUserCountByFileId))
                         .toList()
                 : null;
 
-        List<String> shareWith = shareWithByFileId.getOrDefault(file.getId(), List.of());
         long sharedWithUserCount = sharedWithUserCountByFileId.getOrDefault(file.getId(), 0L);
 
-        return toFileDTO(file, children, shareWith, sharedWithUserCount);
+        return toFileDTO(file, children, sharedWithUserCount);
     }
 
-    default FileDTO toFileDTO(FileEntity file, List<FileDTO> children, List<String> shareWith,
-                               long sharedWithUserCount) {
+    default FileDTO toFileDTO(FileEntity file, List<FileDTO> children, long sharedWithUserCount) {
         return FileDTO.builder()
                 .id(file.getId().toString())
                 .name(file.getName())
                 .children(children)
-                .shareWith(shareWith)
                 .metadata(FileDTO.Metadata.builder()
                         .size(file.getSize())
                         .lastModified(file.getUpdatedAt())

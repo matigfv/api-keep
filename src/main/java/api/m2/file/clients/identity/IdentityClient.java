@@ -4,7 +4,6 @@ import api.m2.file.clients.identity.requests.AcceptRejectInvitationDTO;
 import api.m2.file.clients.identity.requests.AddWorkspaceRecord;
 import api.m2.file.clients.identity.requests.CreateApiKeyRequest;
 import api.m2.file.clients.identity.requests.IntrospectRequest;
-import api.m2.file.clients.identity.response.ApiDTO;
 import api.m2.file.clients.identity.response.ApiKeyDTO;
 import api.m2.file.clients.identity.response.ApiKeyIdentity;
 import api.m2.file.clients.identity.response.CreatedApiKey;
@@ -43,8 +42,6 @@ public interface IdentityClient {
     @PatchExchange("/v1/onboarding/{userId}/first-login")
     void changeUserFirstLoginStatus(@PathVariable Long userId);
 
-    @GetExchange("/v1/apis")
-    List<ApiDTO> getApis();
 
     @PostExchange("/v1/api-keys")
     CreatedApiKey createApiKey(@RequestBody CreateApiKeyRequest request);

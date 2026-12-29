@@ -2,7 +2,6 @@ package api.m2.file.service;
 
 import api.m2.file.clients.identity.response.UserMe;
 import api.m2.file.configuration.properties.StorageProperties;
-import api.m2.file.entity.AppFileShare;
 import api.m2.file.entity.FileEntity;
 import api.m2.file.entity.UserFileShare;
 import api.m2.file.enums.EventType;
@@ -25,7 +24,6 @@ import api.m2.file.record.FileSearchResult;
 import api.m2.file.record.WorkspaceUsageResponse;
 import api.m2.file.record.events.FileTreeChangedEvent;
 import api.m2.file.record.events.UserFileShareEvent;
-import api.m2.file.repository.AppFileShareRepository;
 import api.m2.file.repository.FileActivityRepository;
 import api.m2.file.repository.FileRepository;
 import api.m2.file.repository.UserFileShareRepository;
@@ -33,7 +31,6 @@ import api.m2.file.service.ocr.SearchableContent;
 import api.m2.file.service.storage.StorageAdapter;
 import api.m2.file.service.thumbnail.ThumbnailService;
 import api.m2.file.service.workspace.WorkspaceService;
-import api.m2.file.service.api.ApiRegistry;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
@@ -90,37 +87,26 @@ public class FileService {
     private static final int FULLTEXT_MIN_TERM_LENGTH = 3;
     private static final Set<String> FULLTEXT_STOPWORDS = Set.of("about", "are", "com", "for", "from", "how",
             "that", "the", "this", "was", "what", "when", "where", "who", "will", "with", "und", "www");
-    private static final String RESTRICTED_WRITER_APP = "eva-client";
     private static final Duration EXPIRING_SHARE_REMINDER_WINDOW = Duration.ofHours(24);
 
     private final FileRepository fileRepository;
-    private final AppFileShareRepository appFileShareRepository;
     private final UserFileShareRepository userFileShareRepository;
     private final StorageProperties storageProperties;
     private final StorageAdapter storageAdapter;
     private final FileDTOMapper fileDTOMapper;
     private final UserService userService;
     private final WorkspaceService workspaceService;
-    private final SourceAppResolver sourceAppResolver;
     private final ApplicationEventPublisher eventPublisher;
     private final FileActivityRepository fileActivityRepository;
     private final FileActivityMapper fileActivityMapper;
     private final FileActivityLogService fileActivityLogService;
-    private final ApiRegistry apiRegistry;
     private final ThumbnailService thumbnailService;
 
     private void verifyAccess(FileEntity file, Long userId, Set<SharePermission> permissionsGrantingAccess) {
         try {
             workspaceService.verifyUserIsMemberOfWorkspace(file.getWorkspaceId(), userId);
         } catch (PermissionDeniedException nativeAccessDenied) {
-            boolean hasAppShareAccess = sourceAppResolver.resolveCallingApp()
-                    .flatMap(apiRegistry::idOf)
-                    .flatMap(apiId -> appFileShareRepository.findByFileIdAndApiId(file.getId(), apiId))
-                    .map(AppFileShare::getPermission)
-                    .filter(permissionsGrantingAccess::contains)
-                    .isPresent();
-
-            if (!hasAppShareAccess && !hasUserShareAccess(file, userId, permissionsGrantingAccess)) {
+            if (!hasUserShareAccess(file, userId, permissionsGrantingAccess)) {
                 throw nativeAccessDenied;
             }
         }
@@ -183,18 +169,13 @@ public class FileService {
 
         List<Long> allFileIds = files.stream().map(FileEntity::getId).toList();
 
-        var shareWithByFileId = appFileShareRepository.findByFileIdIn(allFileIds)
-                .stream()
-                .collect(Collectors.groupingBy(AppFileShare::getFileId,
-                        Collectors.mapping(apiRegistry::nameOf, Collectors.toList())));
-
         LocalDateTime activeCutoff = LocalDateTime.now();
         var sharedWithUserCountByFileId = userFileShareRepository.findByFileIdIn(allFileIds)
                 .stream()
                 .filter(share -> share.getExpiresAt() == null || share.getExpiresAt().isAfter(activeCutoff))
                 .collect(Collectors.groupingBy(UserFileShare::getFileId, Collectors.counting()));
 
-        return fileDTOMapper.toFileDTO(root, childrenByParentId, shareWithByFileId, sharedWithUserCountByFileId);
+        return fileDTOMapper.toFileDTO(root, childrenByParentId, sharedWithUserCountByFileId);
     }
 
     public FileDTO getSubtree(Long id) {
@@ -325,7 +306,6 @@ public class FileService {
         validateWorkspaceQuota(workspaceId, file.getSize());
 
         FileEntity parent = resolveParent(workspaceId, parentId, owner);
-        verifyRestrictedAppCanWriteIn(parent.getId());
         return store(parent, owner.id(), owner.email(), file);
     }
 
@@ -453,7 +433,6 @@ public class FileService {
         workspaceService.verifyUserIsMemberOfWorkspace(workspaceId, owner.id());
 
         FileEntity parent = resolveParent(workspaceId, parentId, owner);
-        verifyRestrictedAppCanWriteIn(parent.getId());
         String folderName = Path.of(name).getFileName().toString();
         Path target = validateWithinBasePath(Path.of(parent.getLocation()).resolve(folderName));
 
@@ -489,7 +468,6 @@ public class FileService {
     public FileDTO renameNode(Long id, String name) {
         var actor = userService.getMe();
         FileEntity entity = requireFileWithWriteAccess(id, actor.id());
-        verifyRestrictedAppCanWriteIn(entity.getParentId());
 
         if (entity.getParentId() == null) {
             throw new BusinessException("No se puede renombrar la carpeta raíz");
@@ -532,7 +510,6 @@ public class FileService {
     public void deleteNode(Long id) {
         var actor = userService.getMe();
         FileEntity entity = requireFileWithWriteAccess(id, actor.id());
-        verifyRestrictedAppCanWriteIn(entity.getParentId());
 
         if (entity.getParentId() == null) {
             throw new BusinessException("No se puede eliminar la carpeta raíz");
@@ -556,7 +533,6 @@ public class FileService {
     public FileDTO restoreNode(Long id) {
         var actor = userService.getMe();
         FileEntity entity = requireFileWithWriteAccess(id, actor.id());
-        verifyRestrictedAppCanWriteIn(entity.getParentId());
 
         if (entity.getDeletedAt() == null) {
             throw new BusinessException("El archivo no está en la papelera");
@@ -581,7 +557,6 @@ public class FileService {
     public void purgeNode(Long id) {
         var actor = userService.getMe();
         FileEntity entity = requireFileWithWriteAccess(id, actor.id());
-        verifyRestrictedAppCanWriteIn(entity.getParentId());
 
         if (entity.getDeletedAt() == null) {
             throw new BusinessException("El archivo no está en la papelera");
@@ -681,7 +656,6 @@ public class FileService {
     public FileDTO moveNode(Long id, Long newParentId) {
         var owner = userService.getMe();
         FileEntity entity = requireFileWithWriteAccess(id, owner.id());
-        verifyRestrictedAppCanWriteIn(entity.getParentId());
 
         if (entity.getParentId() == null) {
             throw new BusinessException("No se puede mover la carpeta raíz");
@@ -695,7 +669,6 @@ public class FileService {
 
         FileEntity newParent = resolveParent(entity.getWorkspaceId(), newParentId, owner);
         verifyWriteAccess(newParent, owner.id());
-        verifyRestrictedAppCanWriteIn(newParent.getId());
 
         if (newParent.getId().equals(entity.getId())
                 || isDescendant(entity.getId(), newParent.getId(), childrenByParentId)) {
@@ -984,24 +957,6 @@ public class FileService {
         }
 
         return normalized;
-    }
-
-    private void verifyRestrictedAppCanWriteIn(Long folderId) {
-        if (sourceAppResolver.resolveCallingApp().filter(RESTRICTED_WRITER_APP::equals).isEmpty()) {
-            return;
-        }
-        Long restrictedApiId = apiRegistry.idOf(RESTRICTED_WRITER_APP).orElse(null);
-        Long currentId = restrictedApiId == null ? null : folderId;
-        while (currentId != null) {
-            if (appFileShareRepository.findByFileIdAndApiId(currentId, restrictedApiId)
-                    .map(AppFileShare::getPermission)
-                    .filter(WRITE_GRANTING_PERMISSIONS::contains)
-                    .isPresent()) {
-                return;
-            }
-            currentId = fileRepository.findById(currentId).map(FileEntity::getParentId).orElse(null);
-        }
-        throw new PermissionDeniedException("Eva solo puede escribir en las carpetas compartidas con ella");
     }
 
     private FileEntity resolveParent(Long workspaceId, Long parentId, UserMe owner) {

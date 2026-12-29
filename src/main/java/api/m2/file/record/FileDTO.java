@@ -11,7 +11,6 @@ public record FileDTO(
         String id,
         String name,
         List<FileDTO> children,
-        List<String> shareWith,
         Metadata metadata
 ) {
 

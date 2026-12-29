@@ -21,7 +21,7 @@ public class FileTreePublishServiceWebSocket {
     public void onFileTreeChanged(FileTreeChangedEvent event) {
         String topic = switch (event.eventType()) {
             case FILE_ADDED -> WebSocketTopics.filesNew(event.workspaceId());
-            case FILE_UPDATED, FILE_SHARED -> WebSocketTopics.filesUpdate(event.workspaceId());
+            case FILE_UPDATED -> WebSocketTopics.filesUpdate(event.workspaceId());
             case FILE_DELETED -> WebSocketTopics.filesDelete(event.workspaceId());
             case INVITATION_ADDED, MEMBERSHIP_UPDATED, WORKSPACE_LEFT, USER_FILE_SHARED, USER_FILE_SHARE_EXPIRING ->
                     throw new IllegalStateException(
