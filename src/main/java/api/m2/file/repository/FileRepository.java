@@ -49,7 +49,8 @@ public interface FileRepository extends JpaRepository<FileEntity, Long> {
     @Modifying
     @Transactional
     @Query("update FileEntity f set f.ocrStatus = api.m2.file.enums.OcrStatus.PENDING "
-            + "where f.type = api.m2.file.enums.FileType.FILE and f.deletedAt is null and lower(f.name) like '%.pdf' "
+            + "where f.type = api.m2.file.enums.FileType.FILE and f.deletedAt is null and (lower(f.name) like '%.pdf' or lower(f.name) like '%.jpg' "
+            + "or lower(f.name) like '%.jpeg' or lower(f.name) like '%.png') "
             + "and (f.ocrStatus is null or f.ocrStatus = api.m2.file.enums.OcrStatus.FAILED)")
     void markUnprocessedPdfsAsPending();
 

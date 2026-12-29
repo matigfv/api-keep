@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `app_file_shares` table is left in place.
 
 ### Added
+- Images can be uploaded (all but SVG); JPG and PNG are read by OCR.
+- `GET /v1/folders/{id}/expiration/suggestion`: the expiry date read from a file's text.
 - Uploaded PDFs are searchable by their text: OCR with LiteParse (first 50 pages) runs in the
   background, one file at a time, after the upload commits.
   Settings: `OCR_ENABLED`, `OCR_COMMAND`, `OCR_TIMEOUT`.

@@ -15,7 +15,7 @@ A file storage and sharing backend, built with Spring Boot. Each workspace gets 
 - **API documentation**: Swagger/OpenAPI UI
 - **Database migrations**: Liquibase (`ddl-auto: none`)
 
-Not supported yet: image/video uploads (rejected by design — see Immich for photo storage in this suite), file versioning, trash/undo-delete.
+Not supported yet: video and SVG uploads, file versioning, trash/undo-delete.
 
 ## Tech Stack
 

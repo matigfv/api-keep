@@ -74,7 +74,7 @@ public class PdfOcrService {
 
         Path copy = null;
         try {
-            copy = Files.createTempFile("keep-ocr", ".pdf");
+            copy = Files.createTempFile("keep-ocr", extensionFor(file.getContentType()));
             try (var output = Files.newOutputStream(copy)) {
                 storageAdapter.copyFileTo(file.getLocation(), output);
             }
@@ -95,6 +95,14 @@ public class PdfOcrService {
     @PreDestroy
     public void shutdown() {
         executor.shutdownNow();
+    }
+
+    private static String extensionFor(String contentType) {
+        return switch (String.valueOf(contentType)) {
+            case "image/png" -> ".png";
+            case "image/jpeg" -> ".jpg";
+            default -> ".pdf";
+        };
     }
 
     private void retryIfMoved(FileEntity file) {

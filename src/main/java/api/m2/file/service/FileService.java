@@ -19,7 +19,9 @@ import api.m2.file.mappers.FileActivityMapper;
 import api.m2.file.mappers.FileDTOMapper;
 import api.m2.file.record.DownloadableFile;
 import api.m2.file.record.FileActivityResponse;
+import api.m2.file.record.ExpirySuggestion;
 import api.m2.file.record.FileDTO;
+import api.m2.file.service.ocr.ExpiryDateFinder;
 import api.m2.file.record.FileSearchResult;
 import api.m2.file.record.WorkspaceUsageResponse;
 import api.m2.file.record.events.FileTreeChangedEvent;
@@ -84,6 +86,7 @@ public class FileService {
             EnumSet.of(SharePermission.READ, SharePermission.READ_WRITE);
     private static final Set<SharePermission> WRITE_GRANTING_PERMISSIONS =
             EnumSet.of(SharePermission.WRITE, SharePermission.READ_WRITE);
+    private static final Set<String> OCR_EXTENSIONS = Set.of(".pdf", ".jpg", ".jpeg", ".png");
     private static final int FULLTEXT_MIN_TERM_LENGTH = 3;
     private static final Set<String> FULLTEXT_STOPWORDS = Set.of("about", "are", "com", "for", "from", "how",
             "that", "the", "this", "was", "what", "when", "where", "who", "will", "with", "und", "www");
@@ -359,7 +362,7 @@ public class FileService {
                 .contentType(contentType)
                 .checksum(checksum)
                 .content(searchableContent)
-                .ocrStatus(filename.toLowerCase(Locale.ROOT).endsWith(".pdf") ? OcrStatus.PENDING : null)
+                .ocrStatus(isOcrReadable(filename) ? OcrStatus.PENDING : null)
                 .location(target.toString())
                 .createdAt(now)
                 .updatedAt(now)
@@ -411,10 +414,16 @@ public class FileService {
                     "El archivo supera el tamaño máximo permitido de " + storageProperties.maxFileSize().toMegabytes() + "MB");
         }
 
-        String contentType = file.getContentType();
-        if (contentType != null && (contentType.startsWith("image/") || contentType.startsWith("video/"))) {
-            throw new BusinessException("No se permite subir imágenes ni videos");
+        String contentType = Objects.toString(file.getContentType(), "").toLowerCase(Locale.ROOT);
+        String filename = Objects.toString(file.getOriginalFilename(), "").toLowerCase(Locale.ROOT);
+        if (contentType.startsWith("video/") || contentType.startsWith("image/svg") || filename.endsWith(".svg")) {
+            throw new BusinessException("No se permite subir videos ni imágenes SVG");
         }
+    }
+
+    private static boolean isOcrReadable(String filename) {
+        String lowerName = filename.toLowerCase(Locale.ROOT);
+        return OCR_EXTENSIONS.stream().anyMatch(lowerName::endsWith);
     }
 
     private void validateWorkspaceQuota(Long workspaceId, long incomingFileSize) {
@@ -872,6 +881,11 @@ public class FileService {
         fileRepository.save(entity);
 
         return toResponseNode(entity);
+    }
+
+    public ExpirySuggestion suggestExpiration(Long id) {
+        FileEntity entity = requireFileWithWriteAccess(id, userService.getMe().id());
+        return new ExpirySuggestion(ExpiryDateFinder.find(entity.getContent()).orElse(null));
     }
 
     @Transactional(rollbackFor = Exception.class)
