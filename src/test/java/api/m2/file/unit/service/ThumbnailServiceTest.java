@@ -70,7 +70,18 @@ class ThumbnailServiceTest {
     }
 
     @Test
-    void onlyPdfsHaveThumbnails() {
+    void rendersAPhotoKeepingItsExtension() throws Exception {
+        doAnswer(call -> {
+            assertThat(call.<Path>getArgument(0)).hasFileName("source.jpg");
+            return Files.writeString(call.<Path>getArgument(1).resolve("page_1.png"), "png");
+        }).when(reader).renderFirstPage(any(), any());
+        var file = FileEntity.builder().id(6L).contentType("image/jpeg").location("dni.jpg").build();
+
+        assertThat(service.thumbnail(file)).hasContent("png");
+    }
+
+    @Test
+    void otherTypesHaveNoThumbnail() {
         var file = FileEntity.builder().id(8L).contentType("text/plain").build();
 
         assertThatThrownBy(() -> service.thumbnail(file)).isInstanceOf(EntityNotFoundException.class);

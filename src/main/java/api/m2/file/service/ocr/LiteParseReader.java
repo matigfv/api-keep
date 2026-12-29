@@ -21,6 +21,8 @@ import java.util.concurrent.TimeUnit;
 public class LiteParseReader {
 
     private static final String MAX_PAGES = "50";
+    private static final String PDF_DPI = "50";
+    private static final String PHOTO_DPI = "25";
     // One page, with someone waiting: far shorter than the OCR timeout.
     private static final Duration RENDER_TIMEOUT = Duration.ofSeconds(30);
     private static final JsonMapper JSON = JsonMapper.builder().build();
@@ -41,12 +43,13 @@ public class LiteParseReader {
     }
 
     /** Writes page_1.png into the given directory. */
-    public void renderFirstPage(Path pdf, Path directory) throws IOException, InterruptedException {
+    public void renderFirstPage(Path source, Path directory) throws IOException, InterruptedException {
         Path output = Files.createTempFile("keep-thumb", ".out");
         Path errors = Files.createTempFile("keep-thumb", ".log");
         try {
-            run(RENDER_TIMEOUT, output, errors, "screenshot", pdf.toString(), "-o", directory.toString(),
-                    "--target-pages", "1", "--dpi", "50", "--quiet");
+            var dpi = source.toString().endsWith(".pdf") ? PDF_DPI : PHOTO_DPI;
+            run(RENDER_TIMEOUT, output, errors, "screenshot", source.toString(), "-o", directory.toString(),
+                    "--target-pages", "1", "--dpi", dpi, "--quiet");
         } finally {
             Files.deleteIfExists(output);
             Files.deleteIfExists(errors);
@@ -73,7 +76,7 @@ public class LiteParseReader {
         }
         if (process.exitValue() != 0) {
             throw new IOException("El OCR terminó con código %d: %s".formatted(
-                    process.exitValue(), new String(Files.readAllBytes(errors), StandardCharsets.UTF_8).strip()));
+                    process.exitValue(), Files.readString(errors).strip()));
         }
     }
 

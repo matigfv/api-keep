@@ -15,6 +15,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.time.Duration;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
@@ -25,7 +26,8 @@ import java.util.concurrent.locks.ReentrantLock;
 @RequiredArgsConstructor
 public class ThumbnailService {
 
-    private static final String PDF = "application/pdf";
+    private static final Map<String, String> EXTENSIONS =
+            Map.of("application/pdf", ".pdf", "image/jpeg", ".jpg", "image/png", ".png");
     private static final Duration MAX_WAIT = Duration.ofSeconds(20);
 
     private final StorageProperties storageProperties;
@@ -36,9 +38,9 @@ public class ThumbnailService {
     // Forgotten on restart, so a transient failure heals with the next deploy.
     private final Set<Long> failed = ConcurrentHashMap.newKeySet();
 
-    /** First page of a PDF as PNG, rendered on first request and cached on disk. */
+    /** First page of a PDF, or a reduced photo, as PNG, rendered on first request and cached on disk. */
     public Path thumbnail(FileEntity file) {
-        if (!PDF.equals(file.getContentType())) {
+        if (!EXTENSIONS.containsKey(String.valueOf(file.getContentType()))) {
             throw new EntityNotFoundException("El archivo no tiene miniatura: " + file.getId());
         }
         Path cached = cachePath(file.getId());
@@ -93,18 +95,18 @@ public class ThumbnailService {
     private void render(FileEntity file, Path target) {
         try {
             Path work = Files.createTempDirectory("keep-thumb");
-            Path pdf = work.resolve("source.pdf");
+            Path source = work.resolve("source" + EXTENSIONS.get(file.getContentType()));
             Path page = work.resolve("page_1.png");
             try {
-                try (var output = Files.newOutputStream(pdf)) {
+                try (var output = Files.newOutputStream(source)) {
                     storageAdapter.copyFileTo(file.getLocation(), output);
                 }
-                reader.renderFirstPage(pdf, work);
+                reader.renderFirstPage(source, work);
                 Files.createDirectories(target.getParent());
                 Files.move(page, target, StandardCopyOption.REPLACE_EXISTING);
             } finally {
                 Files.deleteIfExists(page);
-                Files.deleteIfExists(pdf);
+                Files.deleteIfExists(source);
                 Files.deleteIfExists(work);
             }
         } catch (IOException e) {
