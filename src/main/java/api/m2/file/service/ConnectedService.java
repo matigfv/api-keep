@@ -1,0 +1,121 @@
+package api.m2.file.service;
+
+import api.m2.file.clients.identity.IdentityClient;
+import api.m2.file.clients.identity.requests.IntrospectRequest;
+import api.m2.file.clients.identity.response.ApiKeyIdentity;
+import api.m2.file.entity.ConnectionShare;
+import api.m2.file.entity.FileEntity;
+import api.m2.file.enums.FileType;
+import api.m2.file.enums.SharePermission;
+import api.m2.file.exceptions.BusinessException;
+import api.m2.file.exceptions.EntityAlreadyExistsException;
+import api.m2.file.exceptions.EntityNotFoundException;
+import api.m2.file.exceptions.PermissionDeniedException;
+import api.m2.file.record.DownloadableFile;
+import api.m2.file.record.FileDTO;
+import api.m2.file.record.connections.ConnectionFolder;
+import api.m2.file.repository.ConnectionShareRepository;
+import api.m2.file.repository.FileRepository;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/** What another system sees with its API key: the folders shared with that connection and nothing else. */
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class ConnectedService {
+
+    private final IdentityClient identityClient;
+    private final ConnectionShareRepository shareRepository;
+    private final FileRepository fileRepository;
+    private final FileService fileService;
+
+    public List<ConnectionFolder> folders(String key) {
+        var connection = authenticate(key);
+        return shareRepository.findByConnectionId(connection.id()).stream()
+                .flatMap(share -> fileRepository.findById(share.getFileId())
+                        .filter(folder -> folder.getDeletedAt() == null
+                                && folder.getWorkspaceId().equals(connection.workspaceId()))
+                        .map(folder -> new ConnectionFolder(folder.getId(), folder.getName(), share.getPermission()))
+                        .stream())
+                .toList();
+    }
+
+    public FileDTO subtree(String key, Long folderId) {
+        return fileService.subtreeOf(requireShared(authenticate(key), folderId, false));
+    }
+
+    public DownloadableFile download(String key, Long fileId) {
+        var node = requireShared(authenticate(key), fileId, false);
+        try {
+            return fileService.download(node);
+        } catch (EntityNotFoundException missing) {
+            // the original message carries the server path
+            log.warn("Falta en disco el archivo {}", fileId, missing);
+            throw new EntityNotFoundException("El archivo " + fileId + " no está disponible");
+        }
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public FileDTO upload(String key, Long folderId, MultipartFile file) {
+        var connection = authenticate(key);
+        var folder = requireShared(connection, folderId, true);
+        if (folder.getType() != FileType.FOLDER) {
+            throw new BusinessException("El destino no es una carpeta");
+        }
+        try {
+            return fileService.storeUpload(folder, connection.createdBy(), connection.name(), file);
+        } catch (EntityAlreadyExistsException duplicate) {
+            // the original message names a file the connection may not be allowed to see
+            throw new EntityAlreadyExistsException("Ese contenido ya existe en el workspace");
+        }
+    }
+
+    private ApiKeyIdentity authenticate(String key) {
+        if (key == null || key.isBlank()) {
+            throw new BadCredentialsException("Falta la API key");
+        }
+        try {
+            var connection = identityClient.introspect(new IntrospectRequest(key));
+            if (!ConnectionService.APP_NAME.equals(connection.app())) {
+                throw new BadCredentialsException("La API key no es para esta aplicación");
+            }
+            return connection;
+        } catch (EntityNotFoundException unknownKey) {
+            throw new BadCredentialsException("API key inválida o revocada");
+        }
+    }
+
+    /** The share can be on the node itself or on any folder above it. Anything else looks like it does not exist. */
+    private FileEntity requireShared(ApiKeyIdentity connection, Long id, boolean write) {
+        var notFound = new EntityNotFoundException("No se encontró el archivo con id " + id);
+        FileEntity node = fileRepository.findById(id).orElseThrow(() -> notFound);
+
+        var permissions = new ArrayList<SharePermission>();
+        for (FileEntity current = node; current != null;
+                current = current.getParentId() == null
+                        ? null : fileRepository.findById(current.getParentId()).orElse(null)) {
+            if (current.getDeletedAt() != null || !current.getWorkspaceId().equals(connection.workspaceId())) {
+                throw notFound;
+            }
+            shareRepository.findByConnectionIdAndFileId(connection.id(), current.getId())
+                    .map(ConnectionShare::getPermission)
+                    .ifPresent(permissions::add);
+        }
+
+        if (permissions.isEmpty()) {
+            throw notFound;
+        }
+        if (write && !permissions.contains(SharePermission.READ_WRITE)) {
+            throw new PermissionDeniedException("Esta conexión solo puede leer esa carpeta");
+        }
+        return node;
+    }
+}

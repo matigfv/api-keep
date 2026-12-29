@@ -2,7 +2,12 @@ package api.m2.file.clients.identity;
 
 import api.m2.file.clients.identity.requests.AcceptRejectInvitationDTO;
 import api.m2.file.clients.identity.requests.AddWorkspaceRecord;
+import api.m2.file.clients.identity.requests.CreateApiKeyRequest;
+import api.m2.file.clients.identity.requests.IntrospectRequest;
 import api.m2.file.clients.identity.response.ApiDTO;
+import api.m2.file.clients.identity.response.ApiKeyDTO;
+import api.m2.file.clients.identity.response.ApiKeyIdentity;
+import api.m2.file.clients.identity.response.CreatedApiKey;
 import api.m2.file.clients.identity.requests.OnboardingStartRequest;
 import api.m2.file.clients.identity.requests.SetDefaultWorkspaceRequest;
 import api.m2.file.clients.identity.requests.UserToAdd;
@@ -40,6 +45,18 @@ public interface IdentityClient {
 
     @GetExchange("/v1/apis")
     List<ApiDTO> getApis();
+
+    @PostExchange("/v1/api-keys")
+    CreatedApiKey createApiKey(@RequestBody CreateApiKeyRequest request);
+
+    @GetExchange("/v1/api-keys")
+    List<ApiKeyDTO> getApiKeys(@RequestParam Long workspaceId, @RequestParam String app);
+
+    @DeleteExchange("/v1/api-keys/{id}")
+    void revokeApiKey(@PathVariable Long id);
+
+    @PostExchange("/v1/api-keys/introspect")
+    ApiKeyIdentity introspect(@RequestBody IntrospectRequest request);
 
     @GetExchange("/v1/users/me")
     UserMe getMe();

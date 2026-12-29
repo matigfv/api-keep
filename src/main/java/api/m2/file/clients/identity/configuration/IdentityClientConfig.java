@@ -27,6 +27,8 @@ import java.io.IOException;
 public class IdentityClientConfig {
 
     private static final String BEARER_PREFIX = "Bearer ";
+    /** Called with an API key and no user session, so there is no token to forward. */
+    private static final String INTROSPECT_PATH = "/v1/api-keys/introspect";
     private static final String UNKNOWN_ERROR_DETAIL = "Error desconocido al comunicarse con api-identity";
     private static final int HTTP_BAD_REQUEST = 400;
     private static final int HTTP_UNAUTHORIZED = 401;
@@ -39,7 +41,9 @@ public class IdentityClientConfig {
         var restClient = RestClient.builder()
                 .baseUrl(baseUrl)
                 .requestInterceptor((request, body, execution) -> {
-                    request.getHeaders().add(HttpHeaders.AUTHORIZATION, BEARER_PREFIX + this.getCurrentToken());
+                    if (!request.getURI().getPath().endsWith(INTROSPECT_PATH)) {
+                        request.getHeaders().add(HttpHeaders.AUTHORIZATION, BEARER_PREFIX + this.getCurrentToken());
+                    }
                     return execution.execute(request, body);
                 })
                 .defaultStatusHandler(HttpStatusCode::isError, (request, response) ->
