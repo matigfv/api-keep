@@ -17,6 +17,7 @@ import api.m2.file.record.connections.ConnectionFolder;
 import api.m2.file.repository.ConnectionShareRepository;
 import api.m2.file.repository.FileRepository;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,6 +27,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /** What another system sees with its API key: the folders shared with that connection and nothing else. */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class ConnectedService {
@@ -51,7 +53,14 @@ public class ConnectedService {
     }
 
     public DownloadableFile download(String key, Long fileId) {
-        return fileService.download(requireShared(authenticate(key), fileId, false));
+        var node = requireShared(authenticate(key), fileId, false);
+        try {
+            return fileService.download(node);
+        } catch (EntityNotFoundException missing) {
+            // the original message carries the server path
+            log.warn("Falta en disco el archivo {}", fileId, missing);
+            throw new EntityNotFoundException("El archivo " + fileId + " no está disponible");
+        }
     }
 
     @Transactional(rollbackFor = Exception.class)

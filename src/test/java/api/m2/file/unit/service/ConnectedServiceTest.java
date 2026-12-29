@@ -20,6 +20,7 @@ import org.springframework.web.multipart.MultipartFile;
 import java.time.LocalDateTime;
 import java.util.Optional;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
@@ -57,6 +58,15 @@ class ConnectedServiceTest {
         service.download("key", CHILD);
 
         verify(fileService).download(child);
+    }
+
+    @Test
+    void aMissingFileDoesNotRevealItsPath() {
+        when(fileService.download(child)).thenThrow(new EntityNotFoundException("/srv/files/secret"));
+
+        var error = assertThrows(EntityNotFoundException.class, () -> service.download("key", CHILD));
+
+        assertFalse(error.getMessage().contains("/srv"));
     }
 
     @Test
