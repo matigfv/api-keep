@@ -1,5 +1,6 @@
 package api.m2.file.unit.service;
 
+import api.m2.file.service.thumbnail.ThumbnailService;
 import api.m2.file.clients.identity.response.UserMe;
 import api.m2.file.configuration.properties.StorageProperties;
 import api.m2.file.entity.FileEntity;
@@ -33,6 +34,7 @@ import org.springframework.util.unit.DataSize;
 import java.nio.file.Path;
 import java.util.Optional;
 
+import static org.mockito.Mockito.mock;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -89,7 +91,8 @@ class WorkspaceQuotaTest {
                 eventPublisher,
                 fileActivityRepository,
                 fileActivityMapper,
-                fileActivityLogService, org.mockito.Mockito.mock(api.m2.file.service.api.ApiRegistry.class));
+                fileActivityLogService, org.mockito.Mockito.mock(api.m2.file.service.api.ApiRegistry.class),
+                mock(ThumbnailService.class));
         when(userService.getMe()).thenReturn(new UserMe(1L, "user@example.com", "Nombre", "Apellido", "PERSONAL", null));
         doNothing().when(workspaceService).verifyUserIsMemberOfWorkspace(anyLong(), anyLong());
 

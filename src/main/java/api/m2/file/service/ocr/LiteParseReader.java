@@ -11,6 +11,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.TimeUnit;
 
@@ -27,30 +28,49 @@ public class LiteParseReader {
         Path output = Files.createTempFile("keep-ocr", ".json");
         Path errors = Files.createTempFile("keep-ocr", ".log");
         try {
-            var process = new ProcessBuilder(executable(), "parse", pdf.toString(), "--format", "json",
-                    "--quiet", "--num-workers", "1", "--max-pages", MAX_PAGES,
-                    "--continue-on-page-error")
-                    .redirectOutput(output.toFile())
-                    .redirectError(errors.toFile())
-                    .start();
-            try {
-                if (!process.waitFor(properties.timeout().toMillis(), TimeUnit.MILLISECONDS)) {
-                    throw new IOException("El OCR superó el tiempo máximo de " + properties.timeout());
-                }
-            } finally {
-                if (process.isAlive()) {
-                    process.descendants().forEach(ProcessHandle::destroyForcibly);
-                    process.destroyForcibly();
-                }
-            }
-            if (process.exitValue() != 0) {
-                throw new IOException("El OCR terminó con código %d: %s".formatted(
-                        process.exitValue(), new String(Files.readAllBytes(errors), StandardCharsets.UTF_8).strip()));
-            }
+            run(output, errors, "parse", pdf.toString(), "--format", "json", "--quiet",
+                    "--num-workers", "1", "--max-pages", MAX_PAGES, "--continue-on-page-error");
             return parse(Files.readString(output, StandardCharsets.UTF_8));
         } finally {
             Files.deleteIfExists(output);
             Files.deleteIfExists(errors);
+        }
+    }
+
+    /** Writes page_1.png into the given directory. */
+    public void renderFirstPage(Path pdf, Path directory) throws IOException, InterruptedException {
+        Path output = Files.createTempFile("keep-thumb", ".out");
+        Path errors = Files.createTempFile("keep-thumb", ".log");
+        try {
+            run(output, errors, "screenshot", pdf.toString(), "-o", directory.toString(),
+                    "--target-pages", "1", "--dpi", "50", "--quiet");
+        } finally {
+            Files.deleteIfExists(output);
+            Files.deleteIfExists(errors);
+        }
+    }
+
+    private void run(Path output, Path errors, String... arguments) throws IOException, InterruptedException {
+        var command = new ArrayList<String>();
+        command.add(executable());
+        command.addAll(List.of(arguments));
+        var process = new ProcessBuilder(command)
+                .redirectOutput(output.toFile())
+                .redirectError(errors.toFile())
+                .start();
+        try {
+            if (!process.waitFor(properties.timeout().toMillis(), TimeUnit.MILLISECONDS)) {
+                throw new IOException("El OCR superó el tiempo máximo de " + properties.timeout());
+            }
+        } finally {
+            if (process.isAlive()) {
+                process.descendants().forEach(ProcessHandle::destroyForcibly);
+                process.destroyForcibly();
+            }
+        }
+        if (process.exitValue() != 0) {
+            throw new IOException("El OCR terminó con código %d: %s".formatted(
+                    process.exitValue(), new String(Files.readAllBytes(errors), StandardCharsets.UTF_8).strip()));
         }
     }
 

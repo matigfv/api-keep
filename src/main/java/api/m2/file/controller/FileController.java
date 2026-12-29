@@ -22,6 +22,9 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.core.io.FileSystemResource;
+import org.springframework.core.io.Resource;
+import org.springframework.http.CacheControl;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -40,6 +43,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody;
 
+import java.time.Duration;
 import java.util.List;
 
 @RestController
@@ -47,6 +51,8 @@ import java.util.List;
 @RequestMapping("/v1/folders")
 @Tag(name = "Files", description = "Árbol de archivos y carpetas de un workspace: subida, descarga, organización y papelera")
 public class FileController {
+
+    private static final Duration THUMBNAIL_CACHE = Duration.ofDays(30);
 
     private final FileService fileService;
     private final PdfOcrService pdfOcrService;
@@ -107,6 +113,21 @@ public class FileController {
                 .header(HttpHeaders.CONTENT_DISPOSITION, contentDisposition.toString())
                 .contentType(MediaType.parseMediaType(file.contentType()))
                 .body(file.body());
+    }
+
+    @Operation(
+            summary = "Miniatura de la primera página de un PDF",
+            responses = {
+                    @ApiResponse(responseCode = "200", description = "PNG"),
+                    @ApiResponse(responseCode = "403", description = "Sin permisos sobre el archivo", content = @Content),
+                    @ApiResponse(responseCode = "404", description = "El archivo no existe o no es un PDF", content = @Content),
+            }
+    )
+    @GetMapping(value = "/{id}/thumbnail", produces = MediaType.IMAGE_PNG_VALUE)
+    public ResponseEntity<Resource> getThumbnail(@PathVariable Long id) {
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.maxAge(THUMBNAIL_CACHE).cachePrivate())
+                .body(new FileSystemResource(fileService.getThumbnail(id)));
     }
 
     @Operation(

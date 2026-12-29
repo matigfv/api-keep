@@ -1,5 +1,6 @@
 package api.m2.file.unit.service;
 
+import api.m2.file.service.thumbnail.ThumbnailService;
 import api.m2.file.clients.identity.response.UserMe;
 import api.m2.file.configuration.properties.StorageProperties;
 import api.m2.file.entity.AppFileShare;
@@ -41,6 +42,7 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.Optional;
 
+import static org.mockito.Mockito.mock;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -98,7 +100,7 @@ class FileServiceAccessTest {
                 eventPublisher,
                 fileActivityRepository,
                 fileActivityMapper,
-                fileActivityLogService, apiRegistry);
+                fileActivityLogService, apiRegistry, mock(ThumbnailService.class));
         org.mockito.Mockito.lenient().when(apiRegistry.idOf(CALLING_APP)).thenReturn(Optional.of(10L));
         org.mockito.Mockito.lenient().when(apiRegistry.idOf("eva-client")).thenReturn(Optional.of(20L));
         when(userService.getMe()).thenReturn(new UserMe(1L, "user@example.com", "Nombre", "Apellido", "PERSONAL", null));

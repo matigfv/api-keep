@@ -31,6 +31,7 @@ import api.m2.file.repository.FileRepository;
 import api.m2.file.repository.UserFileShareRepository;
 import api.m2.file.service.ocr.SearchableContent;
 import api.m2.file.service.storage.StorageAdapter;
+import api.m2.file.service.thumbnail.ThumbnailService;
 import api.m2.file.service.workspace.WorkspaceService;
 import api.m2.file.service.api.ApiRegistry;
 import lombok.RequiredArgsConstructor;
@@ -104,6 +105,7 @@ public class FileService {
     private final FileActivityMapper fileActivityMapper;
     private final FileActivityLogService fileActivityLogService;
     private final ApiRegistry apiRegistry;
+    private final ThumbnailService thumbnailService;
 
     private void verifyAccess(FileEntity file, Long userId, Set<SharePermission> permissionsGrantingAccess) {
         try {
@@ -254,6 +256,11 @@ public class FileService {
                 .filename(file.getName())
                 .contentType(contentType)
                 .build();
+    }
+
+    /** Unlike a download, showing a thumbnail does not count as opening the file. */
+    public Path getThumbnail(Long id) {
+        return thumbnailService.thumbnail(requireFileWithReadAccess(id, userService.getMe().id()));
     }
 
     private DownloadableFile downloadFolder(FileEntity folder, Path location) {
@@ -573,6 +580,7 @@ public class FileService {
             } catch (IOException e) {
                 throw new UncheckedIOException("No se pudo purgar: " + node.getLocation(), e);
             }
+            thumbnailService.delete(node.getId());
             fileRepository.delete(node);
         }
 
@@ -607,6 +615,7 @@ public class FileService {
                 log.warn("No se pudo purgar '{}' del disco, se reintentará en el próximo ciclo", entity.getLocation(), e);
                 continue;
             }
+            thumbnailService.delete(entity.getId());
             fileRepository.delete(entity);
         }
     }

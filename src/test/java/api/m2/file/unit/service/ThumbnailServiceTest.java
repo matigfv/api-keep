@@ -1,0 +1,65 @@
+package api.m2.file.unit.service;
+
+import api.m2.file.configuration.properties.StorageProperties;
+import api.m2.file.entity.FileEntity;
+import api.m2.file.exceptions.EntityNotFoundException;
+import api.m2.file.service.ocr.LiteParseReader;
+import api.m2.file.service.storage.StorageAdapter;
+import api.m2.file.service.thumbnail.ThumbnailService;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.io.TempDir;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+
+@ExtendWith(MockitoExtension.class)
+class ThumbnailServiceTest {
+
+    @TempDir
+    Path base;
+    @Mock
+    StorageAdapter storageAdapter;
+    @Mock
+    LiteParseReader reader;
+
+    ThumbnailService service;
+
+    @BeforeEach
+    void setUp() {
+        service = new ThumbnailService(new StorageProperties(base.toString(), null, null), storageAdapter, reader);
+    }
+
+    @Test
+    void rendersOnceAndDeletesOnPurge() throws Exception {
+        doAnswer(call -> Files.writeString(call.<Path>getArgument(1).resolve("page_1.png"), "png"))
+                .when(reader).renderFirstPage(any(), any());
+        var file = FileEntity.builder().id(7L).contentType("application/pdf").location("x.pdf").build();
+
+        Path first = service.thumbnail(file);
+        service.thumbnail(file);
+
+        assertThat(first).hasContent("png");
+        verify(reader, times(1)).renderFirstPage(any(), any());
+
+        service.delete(7L);
+        assertThat(first).doesNotExist();
+    }
+
+    @Test
+    void onlyPdfsHaveThumbnails() {
+        var file = FileEntity.builder().id(8L).contentType("text/plain").build();
+
+        assertThatThrownBy(() -> service.thumbnail(file)).isInstanceOf(EntityNotFoundException.class);
+    }
+}
