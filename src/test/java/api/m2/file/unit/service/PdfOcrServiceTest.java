@@ -158,6 +158,12 @@ class PdfOcrServiceTest {
     }
 
     @Test
+    void parse_collapsesTheLayoutPadding() throws Exception {
+        assertThat(LiteParseReader.parse("{\"pages\":[{\"text\":\"  Nro:     42   \\n\\n\\n\\n\\tTotal \\t 10  \"}]}"))
+                .isEqualTo("Nro: 42\n\nTotal 10");
+    }
+
+    @Test
     void parse_joinsPageTextsAndRejectsOutputWithoutPages() throws Exception {
         assertThat(LiteParseReader.parse("{\"pages\":[{\"text\":\" uno \"},{\"text\":\"dos\"}]}"))
                 .isEqualTo("uno\ndos");

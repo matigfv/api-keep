@@ -80,6 +80,10 @@ public class LiteParseReader {
         }
     }
 
+    private static String collapseSpaces(String text) {
+        return text.replaceAll("[ \\t]+", " ").replaceAll(" ?\\n ?", "\n").replaceAll("\\n{3,}", "\n\n").strip();
+    }
+
     private String executable() {
         var windows = System.getProperty("os.name").toLowerCase(Locale.ROOT).startsWith("windows");
         return windows && "lit".equals(properties.command()) ? "lit.cmd" : properties.command();
@@ -88,7 +92,7 @@ public class LiteParseReader {
     public static String parse(String json) throws IOException {
         var pages = new ArrayList<String>();
         for (JsonNode page : JSON.readTree(json).path("pages")) {
-            pages.add(page.path("text").asString("").strip());
+            pages.add(collapseSpaces(page.path("text").asString("")));
         }
         if (pages.isEmpty()) {
             throw new IOException("El OCR no devolvió ninguna página");
