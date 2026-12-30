@@ -1,5 +1,6 @@
 package api.m2.file.unit.service;
 
+import api.m2.file.dto.files.UploadedFile;
 import api.m2.file.application.files.thumbnail.ThumbnailService;
 import api.m2.file.dto.identity.UserMe;
 import api.m2.file.shared.config.properties.StorageProperties;
@@ -15,7 +16,6 @@ import api.m2.file.domain.files.FileActivityRepository;
 import api.m2.file.domain.files.FileRepository;
 import api.m2.file.domain.sharing.UserFileShareRepository;
 import api.m2.file.application.files.FileActivityLogService;
-import api.m2.file.application.files.FileService;
 import api.m2.file.application.identity.UserService;
 import api.m2.file.infrastructure.files.storage.LocalFsStorageAdapter;
 import api.m2.file.application.identity.WorkspaceService;
@@ -74,12 +74,12 @@ class FileActivityLoggingTest {
     @TempDir
     Path tempDir;
 
-    FileService fileService;
+    FileServices fileService;
 
     @BeforeEach
     void setUp() {
         StorageProperties storageProperties = new StorageProperties(tempDir.toString(), DataSize.ofMegabytes(50), DataSize.ofGigabytes(5));
-        fileService = new FileService(
+        fileService = new FileServices(
                 fileRepository,
                 userFileShareRepository,
                 storageProperties,
@@ -108,7 +108,7 @@ class FileActivityLoggingTest {
         });
         var multipartFile = new MockMultipartFile("file", "recibo.txt", "text/plain", "hola".getBytes());
 
-        fileService.uploadFile(5L, null, multipartFile);
+        fileService.upload().uploadFile(5L, null, UploadedFile.of(multipartFile));
 
         verify(fileActivityLogService).record(99L, 5L, FileActivityAction.UPLOADED, "Recibo.txt", 1L, "user@example.com", null);
     }
@@ -119,7 +119,7 @@ class FileActivityLoggingTest {
         file.setParentId(2L);
         when(fileRepository.findById(1L)).thenReturn(Optional.of(file));
 
-        fileService.renameNode(1L, "renombrado.txt");
+        fileService.organization().renameNode(1L, "renombrado.txt");
 
         verify(fileActivityLogService).record(1L, 5L, FileActivityAction.RENAMED, "renombrado.txt",
                 1L, "user@example.com", "de 'doc.txt'");
@@ -131,7 +131,7 @@ class FileActivityLoggingTest {
         file.setParentId(2L);
         when(fileRepository.findById(1L)).thenReturn(Optional.of(file));
 
-        fileService.deleteNode(1L);
+        fileService.trash().deleteNode(1L);
 
         verify(fileActivityLogService).record(1L, 5L, FileActivityAction.DELETED, "doc.txt", 1L, "user@example.com", null);
     }
@@ -143,7 +143,7 @@ class FileActivityLoggingTest {
         file.setDeletedAt(java.time.LocalDateTime.now());
         when(fileRepository.findById(1L)).thenReturn(Optional.of(file));
 
-        fileService.restoreNode(1L);
+        fileService.trash().restoreNode(1L);
 
         verify(fileActivityLogService).record(1L, 5L, FileActivityAction.RESTORED, "doc.txt", 1L, "user@example.com", null);
     }
@@ -162,7 +162,7 @@ class FileActivityLoggingTest {
         when(fileRepository.findById(1L)).thenReturn(Optional.of(file));
         when(fileRepository.findById(3L)).thenReturn(Optional.of(newParent));
 
-        fileService.moveNode(1L, 3L);
+        fileService.organization().moveNode(1L, 3L);
 
         verify(fileActivityLogService).record(1L, 5L, FileActivityAction.MOVED, "doc.txt",
                 1L, "user@example.com", "a 'Fotos'");
@@ -180,7 +180,7 @@ class FileActivityLoggingTest {
                 FileActivityResponse.builder().id(1L).action(FileActivityAction.UPLOADED)
                         .actorEmail("user@example.com").fileName("doc.txt").build());
 
-        List<FileActivityResponse> result = fileService.getActivity(1L);
+        List<FileActivityResponse> result = fileService.browse().getActivity(1L);
 
         assertThat(result).hasSize(1);
         assertThat(result.getFirst().action()).isEqualTo(FileActivityAction.UPLOADED);
@@ -193,7 +193,7 @@ class FileActivityLoggingTest {
         doThrow(new PermissionDeniedException("No tienes permiso para operar sobre este recurso"))
                 .when(workspaceService).verifyUserIsMemberOfWorkspace(anyLong(), anyLong());
 
-        assertThatThrownBy(() -> fileService.getActivity(1L)).isInstanceOf(PermissionDeniedException.class);
+        assertThatThrownBy(() -> fileService.browse().getActivity(1L)).isInstanceOf(PermissionDeniedException.class);
     }
 
     private FileEntity fileAt(String filename) {

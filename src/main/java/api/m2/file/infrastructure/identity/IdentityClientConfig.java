@@ -1,17 +1,18 @@
 package api.m2.file.infrastructure.identity;
 
+import api.m2.file.shared.config.properties.IdentityProperties;
 import api.m2.file.shared.exception.BusinessException;
 import api.m2.file.shared.exception.EntityAlreadyExistsException;
 import api.m2.file.shared.exception.EntityNotFoundException;
 import api.m2.file.shared.exception.ErrorResponse;
 import api.m2.file.shared.exception.PermissionDeniedException;
 import api.m2.file.shared.exception.ServiceException;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.client.ClientHttpResponse;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.web.client.RestClient;
@@ -21,6 +22,7 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
+import java.net.http.HttpClient;
 
 @Configuration
 public class IdentityClientConfig {
@@ -36,9 +38,13 @@ public class IdentityClientConfig {
     private static final int HTTP_CONFLICT = 409;
 
     @Bean
-    public IdentityClient identityClient(@Value("${identity.base-url}") String baseUrl, JsonMapper jsonMapper) {
+    public IdentityHttpClient identityClient(IdentityProperties properties, JsonMapper jsonMapper) {
+        var requestFactory = new JdkClientHttpRequestFactory(
+                HttpClient.newBuilder().connectTimeout(properties.connectTimeout()).build());
+        requestFactory.setReadTimeout(properties.readTimeout());
         var restClient = RestClient.builder()
-                .baseUrl(baseUrl)
+                .requestFactory(requestFactory)
+                .baseUrl(properties.baseUrl())
                 .requestInterceptor((request, body, execution) -> {
                     if (!request.getURI().getPath().endsWith(INTROSPECT_PATH)) {
                         request.getHeaders().add(HttpHeaders.AUTHORIZATION, BEARER_PREFIX + this.getCurrentToken());
@@ -50,7 +56,7 @@ public class IdentityClientConfig {
                 .build();
         var adapter = RestClientAdapter.create(restClient);
         var factory = HttpServiceProxyFactory.builderFor(adapter).build();
-        return factory.createClient(IdentityClient.class);
+        return factory.createClient(IdentityHttpClient.class);
     }
 
     private String getCurrentToken() {

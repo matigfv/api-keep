@@ -1,7 +1,7 @@
 package api.m2.file.application.connections;
 
 import api.m2.file.application.identity.UserService;
-import api.m2.file.infrastructure.identity.IdentityClient;
+import api.m2.file.application.identity.port.IdentityClient;
 import api.m2.file.dto.identity.CreateApiKeyRequest;
 import api.m2.file.dto.identity.ApiKeyDTO;
 import api.m2.file.domain.connections.ConnectionShare;

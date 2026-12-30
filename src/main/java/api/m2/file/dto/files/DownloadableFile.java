@@ -1,12 +1,20 @@
 package api.m2.file.dto.files;
 
 import lombok.Builder;
-import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody;
+
+import java.io.IOException;
+import java.io.OutputStream;
 
 @Builder
 public record DownloadableFile(
-        StreamingResponseBody body,
+        Body body,
         String filename,
         String contentType
 ) {
+
+    @FunctionalInterface
+    public interface Body {
+
+        void writeTo(OutputStream output) throws IOException;
+    }
 }

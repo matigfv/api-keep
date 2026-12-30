@@ -1,6 +1,6 @@
 package api.m2.file.application.settings;
 
-import api.m2.file.infrastructure.identity.IdentityClient;
+import api.m2.file.application.identity.port.IdentityClient;
 import api.m2.file.dto.identity.SetDefaultWorkspaceRequest;
 import api.m2.file.dto.identity.UserMe;
 import api.m2.file.domain.settings.UserSetting;

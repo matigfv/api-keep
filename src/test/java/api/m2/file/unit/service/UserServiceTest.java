@@ -1,6 +1,6 @@
 package api.m2.file.unit.service;
 
-import api.m2.file.infrastructure.identity.IdentityClient;
+import api.m2.file.application.identity.port.IdentityClient;
 import api.m2.file.dto.identity.UserLookupResponse;
 import api.m2.file.dto.identity.UserMe;
 import api.m2.file.shared.exception.EntityNotFoundException;
@@ -10,7 +10,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.web.client.RestClientResponseException;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -52,7 +51,7 @@ class UserServiceTest {
 
     @Test
     void lookupUserByEmail_translatesIdentityRejectionIntoEntityNotFound() {
-        doThrow(new RestClientResponseException("Not found", 404, "Not found", null, null, null))
+        doThrow(new EntityNotFoundException("Not found"))
                 .when(identityClient).lookupUser("nope@test.com");
 
         assertThatThrownBy(() -> userService.lookupUserByEmail("nope@test.com"))

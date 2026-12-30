@@ -4,6 +4,7 @@ import api.m2.file.shared.config.properties.OcrProperties;
 import api.m2.file.domain.files.FileEntity;
 import api.m2.file.domain.files.OcrStatus;
 import api.m2.file.domain.files.FileRepository;
+import api.m2.file.application.files.port.DocumentReader;
 import api.m2.file.infrastructure.files.ocr.LiteParseReader;
 import api.m2.file.application.files.ocr.PdfOcrService;
 import api.m2.file.infrastructure.files.storage.LocalFsStorageAdapter;
@@ -37,7 +38,7 @@ class PdfOcrServiceTest {
     @Mock
     FileRepository fileRepository;
     @Mock
-    LiteParseReader reader;
+    DocumentReader reader;
 
     @TempDir
     Path tempDir;

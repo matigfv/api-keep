@@ -4,7 +4,7 @@ import api.m2.file.dto.sharing.CreateUserFileShareRequest;
 import api.m2.file.dto.files.FileDTO;
 import api.m2.file.dto.sharing.UpdateUserFileShareRequest;
 import api.m2.file.dto.sharing.UserFileShareResponse;
-import api.m2.file.application.files.FileService;
+import api.m2.file.application.files.FileBrowseService;
 import api.m2.file.application.sharing.UserSharingService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -35,7 +35,7 @@ import java.util.List;
 public class UserSharingController {
 
     private final UserSharingService userSharingService;
-    private final FileService fileService;
+    private final FileBrowseService fileBrowseService;
 
     @Operation(
             summary = "Compartir un archivo o carpeta con una persona",
@@ -114,6 +114,6 @@ public class UserSharingController {
     )
     @GetMapping("/shared-with-me")
     public List<FileDTO> getSharedWithMe() {
-        return fileService.listSharedWithMe();
+        return fileBrowseService.listSharedWithMe();
     }
 }

@@ -5,6 +5,8 @@ server:
     enabled: true
 
 app:
+  web:
+    path: ${WEB_PATH:/app/web}
   storage:
     base-path: ${STORAGE_BASE_PATH:/mnt/storage}
     max-file-size: ${STORAGE_MAX_FILE_SIZE:50MB}
@@ -83,3 +85,5 @@ management:
 
 identity:
   base-url: ${IDENTITY_API_URL:http://localhost:8082}
+  connect-timeout: ${IDENTITY_CONNECT_TIMEOUT:5s}
+  read-timeout: ${IDENTITY_READ_TIMEOUT:10s}

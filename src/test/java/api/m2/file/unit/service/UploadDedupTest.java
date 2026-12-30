@@ -1,5 +1,6 @@
 package api.m2.file.unit.service;
 
+import api.m2.file.dto.files.UploadedFile;
 import api.m2.file.application.files.thumbnail.ThumbnailService;
 import api.m2.file.dto.identity.UserMe;
 import api.m2.file.shared.config.properties.StorageProperties;
@@ -14,7 +15,6 @@ import api.m2.file.domain.files.FileActivityRepository;
 import api.m2.file.application.files.FileActivityMapper;
 import api.m2.file.domain.files.FileRepository;
 import api.m2.file.application.files.FileActivityLogService;
-import api.m2.file.application.files.FileService;
 import api.m2.file.application.identity.UserService;
 import api.m2.file.infrastructure.files.storage.LocalFsStorageAdapter;
 import api.m2.file.application.identity.WorkspaceService;
@@ -69,12 +69,12 @@ class UploadDedupTest {
     @TempDir
     Path tempDir;
 
-    FileService fileService;
+    FileServices fileService;
 
     @BeforeEach
     void setUp() {
         StorageProperties storageProperties = new StorageProperties(tempDir.toString(), DataSize.ofMegabytes(50), DataSize.ofGigabytes(5));
-        fileService = new FileService(
+        fileService = new FileServices(
                 fileRepository,
                 userFileShareRepository,
                 storageProperties,
@@ -102,7 +102,7 @@ class UploadDedupTest {
                 .thenReturn(Optional.of(existing));
         var multipartFile = new MockMultipartFile("file", "copia.txt", "text/plain", "mismo contenido".getBytes());
 
-        assertThatThrownBy(() -> fileService.uploadFile(5L, null, multipartFile))
+        assertThatThrownBy(() -> fileService.upload().uploadFile(5L, null, UploadedFile.of(multipartFile)))
                 .isInstanceOf(EntityAlreadyExistsException.class)
                 .hasMessageContaining("Original.txt");
 
@@ -119,7 +119,7 @@ class UploadDedupTest {
         Files.writeString(tempDir.resolve("Existente.txt"), "ya estaba acá");
         var multipartFile = new MockMultipartFile("file", "existente.txt", "text/plain", "contenido nuevo".getBytes());
 
-        assertThatThrownBy(() -> fileService.uploadFile(5L, null, multipartFile))
+        assertThatThrownBy(() -> fileService.upload().uploadFile(5L, null, UploadedFile.of(multipartFile)))
                 .isInstanceOf(BusinessException.class)
                 .hasMessageContaining("Existente.txt");
 
@@ -138,7 +138,7 @@ class UploadDedupTest {
         });
         var multipartFile = new MockMultipartFile("file", "nuevo.txt", "text/plain", "contenido único".getBytes());
 
-        FileDTO result = fileService.uploadFile(5L, null, multipartFile);
+        FileDTO result = fileService.upload().uploadFile(5L, null, UploadedFile.of(multipartFile));
 
         assertThat(result.name()).isEqualTo("Nuevo.txt");
         verify(fileRepository).save(any(FileEntity.class));
@@ -156,7 +156,7 @@ class UploadDedupTest {
         });
         var multipartFile = new MockMultipartFile("file", "factura.txt", "text/plain", "nueva".getBytes());
 
-        fileService.uploadFile(5L, null, multipartFile);
+        fileService.upload().uploadFile(5L, null, UploadedFile.of(multipartFile));
 
         var saved = org.mockito.ArgumentCaptor.forClass(FileEntity.class);
         verify(fileRepository).save(saved.capture());
@@ -170,7 +170,7 @@ class UploadDedupTest {
         when(fileRepository.existsByParentIdAndNameAndDeletedAtIsNull(2L, "Factura.txt")).thenReturn(true);
         var multipartFile = new MockMultipartFile("file", "factura.txt", "text/plain", "otra".getBytes());
 
-        assertThatThrownBy(() -> fileService.uploadFile(5L, null, multipartFile))
+        assertThatThrownBy(() -> fileService.upload().uploadFile(5L, null, UploadedFile.of(multipartFile)))
                 .isInstanceOf(BusinessException.class)
                 .hasMessageContaining("Factura.txt");
 
@@ -186,7 +186,7 @@ class UploadDedupTest {
         });
         var multipartFile = new MockMultipartFile("file", "factura.pdf", "application/pdf", "%PDF".getBytes());
 
-        fileService.uploadFile(5L, null, multipartFile);
+        fileService.upload().uploadFile(5L, null, UploadedFile.of(multipartFile));
 
         var saved = org.mockito.ArgumentCaptor.forClass(FileEntity.class);
         verify(fileRepository).save(saved.capture());

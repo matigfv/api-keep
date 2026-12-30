@@ -1,7 +1,9 @@
 package api.m2.file.application.connections;
 
-import api.m2.file.application.files.FileService;
-import api.m2.file.infrastructure.identity.IdentityClient;
+import api.m2.file.application.files.FileBrowseService;
+import api.m2.file.application.files.FileDownloadService;
+import api.m2.file.application.files.FileUploadService;
+import api.m2.file.application.identity.port.IdentityClient;
 import api.m2.file.dto.identity.IntrospectRequest;
 import api.m2.file.dto.identity.ApiKeyIdentity;
 import api.m2.file.domain.connections.ConnectionShare;
@@ -14,6 +16,7 @@ import api.m2.file.shared.exception.EntityNotFoundException;
 import api.m2.file.shared.exception.PermissionDeniedException;
 import api.m2.file.dto.files.DownloadableFile;
 import api.m2.file.dto.files.FileDTO;
+import api.m2.file.dto.files.UploadedFile;
 import api.m2.file.dto.connections.ConnectionFolder;
 import api.m2.file.domain.connections.ConnectionShareRepository;
 import api.m2.file.domain.files.FileRepository;
@@ -22,7 +25,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.multipart.MultipartFile;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -36,7 +38,9 @@ public class ConnectedService {
     private final IdentityClient identityClient;
     private final ConnectionShareRepository shareRepository;
     private final FileRepository fileRepository;
-    private final FileService fileService;
+    private final FileBrowseService fileBrowseService;
+    private final FileDownloadService fileDownloadService;
+    private final FileUploadService fileUploadService;
 
     public List<ConnectionFolder> folders(String key) {
         var connection = authenticate(key);
@@ -50,13 +54,13 @@ public class ConnectedService {
     }
 
     public FileDTO subtree(String key, Long folderId) {
-        return fileService.subtreeOf(requireShared(authenticate(key), folderId, false));
+        return fileBrowseService.subtreeOf(requireShared(authenticate(key), folderId, false));
     }
 
     public DownloadableFile download(String key, Long fileId) {
         var node = requireShared(authenticate(key), fileId, false);
         try {
-            return fileService.download(node);
+            return fileDownloadService.download(node);
         } catch (EntityNotFoundException missing) {
             // the original message carries the server path
             log.warn("Falta en disco el archivo {}", fileId, missing);
@@ -65,14 +69,14 @@ public class ConnectedService {
     }
 
     @Transactional(rollbackFor = Exception.class)
-    public FileDTO upload(String key, Long folderId, MultipartFile file) {
+    public FileDTO upload(String key, Long folderId, UploadedFile file) {
         var connection = authenticate(key);
         var folder = requireShared(connection, folderId, true);
         if (folder.getType() != FileType.FOLDER) {
             throw new BusinessException("El destino no es una carpeta");
         }
         try {
-            return fileService.storeUpload(folder, connection.createdBy(), connection.name(), file);
+            return fileUploadService.storeUpload(folder, connection.createdBy(), connection.name(), file);
         } catch (EntityAlreadyExistsException duplicate) {
             // the original message names a file the connection may not be allowed to see
             throw new EntityAlreadyExistsException("Ese contenido ya existe en el workspace");

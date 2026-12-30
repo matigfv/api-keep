@@ -1,5 +1,6 @@
 package api.m2.file.unit.service;
 
+import api.m2.file.dto.files.UploadedFile;
 import api.m2.file.application.files.thumbnail.ThumbnailService;
 import api.m2.file.dto.identity.UserMe;
 import api.m2.file.shared.config.properties.StorageProperties;
@@ -12,7 +13,6 @@ import api.m2.file.domain.files.FileActivityRepository;
 import api.m2.file.application.files.FileActivityMapper;
 import api.m2.file.domain.files.FileRepository;
 import api.m2.file.application.files.FileActivityLogService;
-import api.m2.file.application.files.FileService;
 import api.m2.file.application.identity.UserService;
 import api.m2.file.infrastructure.files.storage.LocalFsStorageAdapter;
 import api.m2.file.application.identity.WorkspaceService;
@@ -66,12 +66,12 @@ class UploadSizeLimitTest {
     @TempDir
     Path tempDir;
 
-    FileService fileService;
+    FileServices fileService;
 
     @BeforeEach
     void setUp() {
         StorageProperties storageProperties = new StorageProperties(tempDir.toString(), DataSize.ofBytes(10), DataSize.ofGigabytes(5));
-        fileService = new FileService(
+        fileService = new FileServices(
                 fileRepository,
                 userFileShareRepository,
                 storageProperties,
@@ -102,7 +102,7 @@ class UploadSizeLimitTest {
     void uploadFile_rejectsFilesLargerThanTheConfiguredLimit() {
         var tooLarge = new MockMultipartFile("file", "grande.txt", "text/plain", "esto pesa mas de 10 bytes".getBytes());
 
-        assertThatThrownBy(() -> fileService.uploadFile(5L, null, tooLarge))
+        assertThatThrownBy(() -> fileService.upload().uploadFile(5L, null, UploadedFile.of(tooLarge)))
                 .isInstanceOf(BusinessException.class)
                 .hasMessageContaining("tamaño máximo permitido");
     }
@@ -111,7 +111,7 @@ class UploadSizeLimitTest {
     void uploadFile_allowsFilesAtOrUnderTheConfiguredLimit() {
         var atLimit = new MockMultipartFile("file", "justo.txt", "text/plain", "1234567890".getBytes());
 
-        var result = fileService.uploadFile(5L, null, atLimit);
+        var result = fileService.upload().uploadFile(5L, null, UploadedFile.of(atLimit));
 
         assertThat(result.name()).isEqualTo("Justo.txt");
     }

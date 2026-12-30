@@ -1,6 +1,6 @@
 package api.m2.file.unit.service;
 
-import api.m2.file.infrastructure.identity.IdentityClient;
+import api.m2.file.application.identity.port.IdentityClient;
 import api.m2.file.dto.identity.AcceptRejectInvitationDTO;
 import api.m2.file.dto.identity.WorkspaceSendInvitationDTO;
 import api.m2.file.dto.identity.UserMe;
@@ -18,7 +18,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.web.client.RestClientResponseException;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -103,7 +102,7 @@ class WorkspaceServiceTest {
 
     @Test
     void verifyUserIsMemberOfWorkspace_translatesIdentityRejectionIntoPermissionDenied() {
-        doThrow(new RestClientResponseException("Forbidden", 403, "Forbidden", null, null, null))
+        doThrow(new PermissionDeniedException("Forbidden"))
                 .when(identityClient).verifyMembership(10L, 1L);
 
         assertThatThrownBy(() -> workspaceService.verifyUserIsMemberOfWorkspace(10L, 1L))

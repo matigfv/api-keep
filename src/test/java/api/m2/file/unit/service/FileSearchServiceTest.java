@@ -12,7 +12,6 @@ import api.m2.file.domain.files.FileActivityRepository;
 import api.m2.file.application.files.FileActivityMapper;
 import api.m2.file.domain.files.FileRepository;
 import api.m2.file.application.files.FileActivityLogService;
-import api.m2.file.application.files.FileService;
 import api.m2.file.application.identity.UserService;
 import api.m2.file.infrastructure.files.storage.LocalFsStorageAdapter;
 import api.m2.file.application.identity.WorkspaceService;
@@ -61,12 +60,12 @@ class FileSearchServiceTest {
     @TempDir
     Path tempDir;
 
-    FileService fileService;
+    FileServices fileService;
 
     @BeforeEach
     void setUp() {
         StorageProperties storageProperties = new StorageProperties(tempDir.toString(), DataSize.ofMegabytes(50), DataSize.ofGigabytes(5));
-        fileService = new FileService(
+        fileService = new FileServices(
                 fileRepository,
                 userFileShareRepository,
                 storageProperties,
@@ -93,7 +92,7 @@ class FileSearchServiceTest {
         when(fileRepository.findAllById(Set.of(2L))).thenReturn(List.of(fotos));
         when(fileRepository.findAllById(Set.of(1L))).thenReturn(List.of(root));
 
-        List<FileSearchResult> results = fileService.searchFiles(5L, "Vacaciones");
+        List<FileSearchResult> results = fileService.browse().searchFiles(5L, "Vacaciones");
 
         assertThat(results).hasSize(1);
         FileSearchResult result = results.getFirst();
@@ -116,7 +115,7 @@ class FileSearchServiceTest {
         when(fileRepository.findAllById(Set.of(2L))).thenReturn(List.of(fotos));
         when(fileRepository.findAllById(Set.of(1L))).thenReturn(List.of(root));
 
-        List<FileSearchResult> results = fileService.searchFiles(5L, "20");
+        List<FileSearchResult> results = fileService.browse().searchFiles(5L, "20");
 
         assertThat(results).extracting(FileSearchResult::path)
                 .containsExactly(List.of("Home", "Fotos"), List.of("Home", "Fotos"));
@@ -130,7 +129,7 @@ class FileSearchServiceTest {
         FileEntity match = fileAt(3L, "presupuesto.txt", null, null);
         when(fileRepository.searchByWorkspaceIdAndQuery(5L, "PRESUPUESTO", "+PRESUPUESTO*")).thenReturn(List.of(match));
 
-        List<FileSearchResult> results = fileService.searchFiles(5L, "PRESUPUESTO");
+        List<FileSearchResult> results = fileService.browse().searchFiles(5L, "PRESUPUESTO");
 
         assertThat(results).extracting(FileSearchResult::name).containsExactly("presupuesto.txt");
     }
@@ -140,7 +139,7 @@ class FileSearchServiceTest {
         FileEntity match = fileAt(3L, "notas.txt", null, "Reunión con el equipo de Contabilidad");
         when(fileRepository.searchByWorkspaceIdAndQuery(5L, "contabilidad", "+contabilidad*")).thenReturn(List.of(match));
 
-        List<FileSearchResult> results = fileService.searchFiles(5L, "contabilidad");
+        List<FileSearchResult> results = fileService.browse().searchFiles(5L, "contabilidad");
 
         assertThat(results).extracting(FileSearchResult::name).containsExactly("notas.txt");
     }
@@ -149,7 +148,7 @@ class FileSearchServiceTest {
     void searchFiles_returnsEmptyListWhenNothingMatches() {
         when(fileRepository.searchByWorkspaceIdAndQuery(5L, "inexistente", "+inexistente*")).thenReturn(List.of());
 
-        List<FileSearchResult> results = fileService.searchFiles(5L, "inexistente");
+        List<FileSearchResult> results = fileService.browse().searchFiles(5L, "inexistente");
 
         assertThat(results).isEmpty();
     }
@@ -158,21 +157,21 @@ class FileSearchServiceTest {
     void searchFiles_nonTextFilesNeverGetContentSearchHits() {
         when(fileRepository.searchByWorkspaceIdAndQuery(5L, "cláusula de confidencialidad", "+cláusula* +confidencialidad*")).thenReturn(List.of());
 
-        List<FileSearchResult> results = fileService.searchFiles(5L, "cláusula de confidencialidad");
+        List<FileSearchResult> results = fileService.browse().searchFiles(5L, "cláusula de confidencialidad");
 
         assertThat(results).isEmpty();
     }
 
     @Test
     void searchFiles_returnsEmptyListForABlankQueryWithoutHittingTheRepository() {
-        List<FileSearchResult> results = fileService.searchFiles(5L, "   ");
+        List<FileSearchResult> results = fileService.browse().searchFiles(5L, "   ");
 
         assertThat(results).isEmpty();
     }
 
     @Test
     void searchFiles_stripsBooleanOperatorsAndDropsShortAndStopwordTerms() {
-        fileService.searchFiles(5L, "+casa -de (campo)* \"the\" @2");
+        fileService.browse().searchFiles(5L, "+casa -de (campo)* \"the\" @2");
 
         verify(fileRepository).searchByWorkspaceIdAndQuery(5L, "+casa -de (campo)* \"the\" @2", "+casa* +campo*");
     }

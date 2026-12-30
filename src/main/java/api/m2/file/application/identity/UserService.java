@@ -1,12 +1,11 @@
 package api.m2.file.application.identity;
 
-import api.m2.file.infrastructure.identity.IdentityClient;
+import api.m2.file.application.identity.port.IdentityClient;
 import api.m2.file.dto.identity.UserToAdd;
 import api.m2.file.dto.identity.UserLookupResponse;
 import api.m2.file.dto.identity.UserMe;
 import api.m2.file.shared.config.CacheConfiguration;
 import api.m2.file.domain.identity.UserType;
-import api.m2.file.shared.exception.EntityNotFoundException;
 import api.m2.file.shared.exception.PermissionDeniedException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -16,7 +15,6 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.client.RestClientResponseException;
 
 import java.util.Optional;
 
@@ -48,11 +46,7 @@ public class UserService {
     }
 
     public UserLookupResponse lookupUserByEmail(String email) {
-        try {
-            return identityClient.lookupUser(email);
-        } catch (RestClientResponseException e) {
-            throw new EntityNotFoundException("No existe ningún usuario con el email '" + email + "'");
-        }
+        return identityClient.lookupUser(email);
     }
 
     public UserToAdd buildUserToAdd() {

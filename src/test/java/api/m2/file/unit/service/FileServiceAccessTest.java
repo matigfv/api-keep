@@ -14,7 +14,6 @@ import api.m2.file.domain.files.FileActivityRepository;
 import api.m2.file.application.files.FileActivityMapper;
 import api.m2.file.domain.files.FileRepository;
 import api.m2.file.application.files.FileActivityLogService;
-import api.m2.file.application.files.FileService;
 import api.m2.file.application.identity.UserService;
 import api.m2.file.infrastructure.files.storage.LocalFsStorageAdapter;
 import api.m2.file.application.identity.WorkspaceService;
@@ -73,12 +72,12 @@ class FileServiceAccessTest {
     @TempDir
     Path tempDir;
 
-    FileService fileService;
+    FileServices fileService;
 
     @BeforeEach
     void setUp() {
         StorageProperties storageProperties = new StorageProperties(tempDir.toString(), DataSize.ofMegabytes(50), DataSize.ofGigabytes(5));
-        fileService = new FileService(
+        fileService = new FileServices(
                 fileRepository,
                 userFileShareRepository,
                 storageProperties,
@@ -103,7 +102,7 @@ class FileServiceAccessTest {
         FileEntity file = FileEntity.builder().id(6L).workspaceId(5L).type(FileType.FILE).name("dni.pdf").build();
         when(fileRepository.findById(6L)).thenReturn(Optional.of(file));
 
-        fileService.setExpiration(6L, java.time.LocalDate.of(2027, 1, 31));
+        fileService.organization().setExpiration(6L, java.time.LocalDate.of(2027, 1, 31));
 
         assertThat(file.getExpiresOn()).isEqualTo(java.time.LocalDate.of(2027, 1, 31));
     }
@@ -112,7 +111,7 @@ class FileServiceAccessTest {
     void setExpiration_rejectsFolders() {
         when(fileRepository.findById(2L)).thenReturn(Optional.of(folder(2L, null)));
 
-        assertThatThrownBy(() -> fileService.setExpiration(2L, java.time.LocalDate.now()))
+        assertThatThrownBy(() -> fileService.organization().setExpiration(2L, java.time.LocalDate.now()))
                 .isInstanceOf(api.m2.file.shared.exception.BusinessException.class);
     }
 
@@ -127,7 +126,7 @@ class FileServiceAccessTest {
         when(fileRepository.findById(1L)).thenReturn(Optional.of(file));
         doNothing().when(workspaceService).verifyUserIsMemberOfWorkspace(5L, 1L);
 
-        var result = fileService.downloadFile(1L);
+        var result = fileService.download().downloadFile(1L);
 
         assertThat(result.filename()).isEqualTo("doc.txt");
     }
@@ -138,7 +137,7 @@ class FileServiceAccessTest {
         when(fileRepository.findById(1L)).thenReturn(Optional.of(file));
         denyNativeMembership();
 
-        assertThatThrownBy(() -> fileService.downloadFile(1L))
+        assertThatThrownBy(() -> fileService.download().downloadFile(1L))
                 .isInstanceOf(PermissionDeniedException.class);
     }
 
@@ -150,7 +149,7 @@ class FileServiceAccessTest {
         when(userFileShareRepository.findByFileIdAndSharedWithUserId(1L, 1L))
                 .thenReturn(Optional.of(userShareWith(1L, SharePermission.READ, null)));
 
-        assertThatThrownBy(() -> fileService.deleteNode(1L))
+        assertThatThrownBy(() -> fileService.trash().deleteNode(1L))
                 .isInstanceOf(PermissionDeniedException.class);
     }
 
@@ -162,7 +161,7 @@ class FileServiceAccessTest {
         when(userFileShareRepository.findByFileIdAndSharedWithUserId(1L, 1L))
                 .thenReturn(Optional.of(userShareWith(1L, SharePermission.READ, null)));
 
-        var result = fileService.downloadFile(1L);
+        var result = fileService.download().downloadFile(1L);
 
         assertThat(result.filename()).isEqualTo("doc.txt");
     }
@@ -175,7 +174,7 @@ class FileServiceAccessTest {
         when(userFileShareRepository.findByFileIdAndSharedWithUserId(1L, 1L))
                 .thenReturn(Optional.of(userShareWith(1L, SharePermission.WRITE, null)));
 
-        assertThatThrownBy(() -> fileService.downloadFile(1L))
+        assertThatThrownBy(() -> fileService.download().downloadFile(1L))
                 .isInstanceOf(PermissionDeniedException.class);
     }
 
@@ -187,7 +186,7 @@ class FileServiceAccessTest {
         when(userFileShareRepository.findByFileIdAndSharedWithUserId(1L, 1L))
                 .thenReturn(Optional.of(userShareWith(1L, SharePermission.READ, LocalDateTime.now().minusDays(1))));
 
-        assertThatThrownBy(() -> fileService.downloadFile(1L))
+        assertThatThrownBy(() -> fileService.download().downloadFile(1L))
                 .isInstanceOf(PermissionDeniedException.class);
     }
 
@@ -199,7 +198,7 @@ class FileServiceAccessTest {
         when(userFileShareRepository.findByFileIdAndSharedWithUserId(1L, 1L))
                 .thenReturn(Optional.of(userShareWith(1L, SharePermission.READ, LocalDateTime.now().plusDays(1))));
 
-        var result = fileService.downloadFile(1L);
+        var result = fileService.download().downloadFile(1L);
 
         assertThat(result.filename()).isEqualTo("doc.txt");
     }
@@ -216,7 +215,7 @@ class FileServiceAccessTest {
         when(userFileShareRepository.findByFileIdAndSharedWithUserId(2L, 1L))
                 .thenReturn(Optional.of(userShareWith(2L, SharePermission.READ, null)));
 
-        var result = fileService.downloadFile(1L);
+        var result = fileService.download().downloadFile(1L);
 
         assertThat(result.filename()).isEqualTo("doc.txt");
     }
@@ -232,7 +231,7 @@ class FileServiceAccessTest {
         when(userFileShareRepository.findByFileIdAndSharedWithUserId(1L, 1L)).thenReturn(Optional.empty());
         when(userFileShareRepository.findByFileIdAndSharedWithUserId(2L, 1L)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> fileService.downloadFile(1L))
+        assertThatThrownBy(() -> fileService.download().downloadFile(1L))
                 .isInstanceOf(PermissionDeniedException.class);
     }
 
@@ -250,7 +249,7 @@ class FileServiceAccessTest {
                 .thenReturn(Optional.of(userShareWith(1L, SharePermission.WRITE, null)));
         when(userFileShareRepository.findByFileIdAndSharedWithUserId(3L, 1L)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> fileService.moveNode(1L, 3L))
+        assertThatThrownBy(() -> fileService.organization().moveNode(1L, 3L))
                 .isInstanceOf(PermissionDeniedException.class);
     }
 
@@ -271,7 +270,7 @@ class FileServiceAccessTest {
         when(userFileShareRepository.findByFileIdAndSharedWithUserId(3L, 1L))
                 .thenReturn(Optional.of(userShareWith(3L, SharePermission.WRITE, null)));
 
-        var result = fileService.moveNode(1L, 3L);
+        var result = fileService.organization().moveNode(1L, 3L);
 
         assertThat(result.name()).isEqualTo("doc.txt");
     }

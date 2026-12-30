@@ -1,5 +1,6 @@
 package api.m2.file.unit.service;
 
+import api.m2.file.dto.files.UploadedFile;
 import api.m2.file.application.files.thumbnail.ThumbnailService;
 import api.m2.file.dto.identity.UserMe;
 import api.m2.file.shared.config.properties.StorageProperties;
@@ -13,7 +14,6 @@ import api.m2.file.domain.files.FileActivityRepository;
 import api.m2.file.application.files.FileActivityMapper;
 import api.m2.file.domain.files.FileRepository;
 import api.m2.file.application.files.FileActivityLogService;
-import api.m2.file.application.files.FileService;
 import api.m2.file.application.identity.UserService;
 import api.m2.file.infrastructure.files.storage.LocalFsStorageAdapter;
 import api.m2.file.application.identity.WorkspaceService;
@@ -67,12 +67,12 @@ class FileTreeEventPublishingTest {
     @TempDir
     Path tempDir;
 
-    FileService fileService;
+    FileServices fileService;
 
     @BeforeEach
     void setUp() {
         StorageProperties storageProperties = new StorageProperties(tempDir.toString(), DataSize.ofMegabytes(50), DataSize.ofGigabytes(5));
-        fileService = new FileService(
+        fileService = new FileServices(
                 fileRepository,
                 userFileShareRepository,
                 storageProperties,
@@ -101,7 +101,7 @@ class FileTreeEventPublishingTest {
         });
         var multipartFile = new MockMultipartFile("file", "recibo.txt", "text/plain", "hola".getBytes());
 
-        fileService.uploadFile(5L, null, multipartFile);
+        fileService.upload().uploadFile(5L, null, UploadedFile.of(multipartFile));
 
         FileTreeChangedEvent event = captureEvent();
         assertThat(event.workspaceId()).isEqualTo(5L);
@@ -115,7 +115,7 @@ class FileTreeEventPublishingTest {
         file.setParentId(2L);
         when(fileRepository.findById(1L)).thenReturn(Optional.of(file));
 
-        fileService.renameNode(1L, "renombrado.txt");
+        fileService.organization().renameNode(1L, "renombrado.txt");
 
         FileTreeChangedEvent event = captureEvent();
         assertThat(event.workspaceId()).isEqualTo(5L);
@@ -129,7 +129,7 @@ class FileTreeEventPublishingTest {
         file.setParentId(2L);
         when(fileRepository.findById(1L)).thenReturn(Optional.of(file));
 
-        fileService.deleteNode(1L);
+        fileService.trash().deleteNode(1L);
 
         FileTreeChangedEvent event = captureEvent();
         assertThat(event.workspaceId()).isEqualTo(5L);

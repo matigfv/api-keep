@@ -5,6 +5,7 @@ import api.m2.file.shared.config.properties.JwtProperties;
 import lombok.AllArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
@@ -51,6 +52,12 @@ public class SecurityConfiguration {
                         .requestMatchers("/v1/connected/**").permitAll()
                         .requestMatchers("/v1/onboarding/**").hasAnyRole("ADMIN", "FAMILY", "GUEST")
                         .requestMatchers("/v1/**").hasAnyRole("ADMIN", "FAMILY")
+                        // the frontend files, when the image carries them
+                        .requestMatchers(HttpMethod.GET,
+                                "/", "/index.html", "/config.js", "/logo.png", "/assets/**", "/apis/**",
+                                "/403", "/favorites", "/files/*", "/help", "/onboarding", "/recent", "/settings",
+                                "/shared-with-me", "/shared/*", "/trash"
+                        ).permitAll()
                         .anyRequest().authenticated())
                 .sessionManagement(sess -> sess.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .oauth2ResourceServer(oauth2 -> oauth2

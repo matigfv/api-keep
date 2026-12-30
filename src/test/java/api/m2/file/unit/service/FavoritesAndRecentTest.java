@@ -15,7 +15,6 @@ import api.m2.file.domain.files.FileActivityRepository;
 import api.m2.file.application.files.FileActivityMapper;
 import api.m2.file.domain.files.FileRepository;
 import api.m2.file.application.files.FileActivityLogService;
-import api.m2.file.application.files.FileService;
 import api.m2.file.application.identity.UserService;
 import api.m2.file.infrastructure.files.storage.LocalFsStorageAdapter;
 import api.m2.file.application.identity.WorkspaceService;
@@ -29,7 +28,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.data.domain.Pageable;
 import org.springframework.util.unit.DataSize;
 
 import java.nio.file.Files;
@@ -41,7 +39,7 @@ import java.util.Optional;
 import static org.mockito.Mockito.mock;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doNothing;
@@ -75,12 +73,12 @@ class FavoritesAndRecentTest {
     @TempDir
     Path tempDir;
 
-    FileService fileService;
+    FileServices fileService;
 
     @BeforeEach
     void setUp() {
         StorageProperties storageProperties = new StorageProperties(tempDir.toString(), DataSize.ofMegabytes(50), DataSize.ofGigabytes(5));
-        fileService = new FileService(
+        fileService = new FileServices(
                 fileRepository,
                 userFileShareRepository,
                 storageProperties,
@@ -102,7 +100,7 @@ class FavoritesAndRecentTest {
         FileEntity file = fileAt(1L, "doc.txt");
         when(fileRepository.findById(1L)).thenReturn(Optional.of(file));
 
-        FileDTO result = fileService.setFavorite(1L, true);
+        FileDTO result = fileService.organization().setFavorite(1L, true);
 
         assertThat(file.isFavorite()).isTrue();
         assertThat(result.metadata().favorite()).isTrue();
@@ -115,7 +113,7 @@ class FavoritesAndRecentTest {
         file.setFavorite(true);
         when(fileRepository.findById(1L)).thenReturn(Optional.of(file));
 
-        FileDTO result = fileService.setFavorite(1L, false);
+        FileDTO result = fileService.organization().setFavorite(1L, false);
 
         assertThat(file.isFavorite()).isFalse();
         assertThat(result.metadata().favorite()).isFalse();
@@ -125,7 +123,7 @@ class FavoritesAndRecentTest {
     void setFavorite_throwsWhenTheNodeDoesNotExist() {
         when(fileRepository.findById(99L)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> fileService.setFavorite(99L, true)).isInstanceOf(EntityNotFoundException.class);
+        assertThatThrownBy(() -> fileService.organization().setFavorite(99L, true)).isInstanceOf(EntityNotFoundException.class);
     }
 
     @Test
@@ -134,7 +132,7 @@ class FavoritesAndRecentTest {
         favorite.setFavorite(true);
         when(fileRepository.findByWorkspaceIdAndDeletedAtIsNullAndFavoriteTrue(5L)).thenReturn(List.of(favorite));
 
-        List<FileDTO> result = fileService.listFavorites(5L);
+        List<FileDTO> result = fileService.browse().listFavorites(5L);
 
         assertThat(result).hasSize(1);
         assertThat(result.getFirst().id()).isEqualTo("1");
@@ -153,7 +151,7 @@ class FavoritesAndRecentTest {
                 UserFileShare.builder().id(9L).fileId(1L).sharedWithUserId(3L).sharedWithEmail("a@test.com")
                         .permission(SharePermission.READ).createdBy(1L).build()));
 
-        List<FileDTO> result = fileService.listFavorites(5L);
+        List<FileDTO> result = fileService.browse().listFavorites(5L);
 
         assertThat(result).extracting(dto -> dto.metadata().sharedWithUserCount()).containsExactly(1, 0);
         verify(userFileShareRepository, never()).findByFileId(anyLong());
@@ -165,7 +163,7 @@ class FavoritesAndRecentTest {
         assertThat(file.getLastAccessedAt()).isNull();
         when(fileRepository.findById(1L)).thenReturn(Optional.of(file));
 
-        fileService.downloadFile(1L);
+        fileService.download().downloadFile(1L);
 
         assertThat(file.getLastAccessedAt()).isNotNull();
         verify(fileRepository).save(file);
@@ -178,9 +176,9 @@ class FavoritesAndRecentTest {
         FileEntity older = fileAt(2L, "viejo.txt");
         older.setLastAccessedAt(LocalDateTime.now().minusDays(1));
         when(fileRepository.findByWorkspaceIdAndDeletedAtIsNullAndLastAccessedAtIsNotNullOrderByLastAccessedAtDesc(
-                eq(5L), any(Pageable.class))).thenReturn(List.of(recent, older));
+                eq(5L), anyInt())).thenReturn(List.of(recent, older));
 
-        List<FileDTO> result = fileService.listRecent(5L, 20);
+        List<FileDTO> result = fileService.browse().listRecent(5L, 20);
 
         assertThat(result).extracting(FileDTO::id).containsExactly("1", "2");
     }
@@ -188,9 +186,9 @@ class FavoritesAndRecentTest {
     @Test
     void listRecent_excludesFilesNeverAccessed() {
         when(fileRepository.findByWorkspaceIdAndDeletedAtIsNullAndLastAccessedAtIsNotNullOrderByLastAccessedAtDesc(
-                eq(5L), any(Pageable.class))).thenReturn(List.of());
+                eq(5L), anyInt())).thenReturn(List.of());
 
-        List<FileDTO> result = fileService.listRecent(5L, 20);
+        List<FileDTO> result = fileService.browse().listRecent(5L, 20);
 
         assertThat(result).isEmpty();
     }
@@ -200,10 +198,10 @@ class FavoritesAndRecentTest {
         FileEntity recent = fileAt(1L, "nuevo.txt");
         recent.setLastAccessedAt(LocalDateTime.now());
         when(fileRepository.findByWorkspaceIdAndDeletedAtIsNullAndLastAccessedAtIsNotNullOrderByLastAccessedAtDesc(
-                eq(5L), any(Pageable.class))).thenReturn(List.of(recent));
+                eq(5L), anyInt())).thenReturn(List.of(recent));
         when(userFileShareRepository.findByFileIdIn(List.of(1L))).thenReturn(List.of());
 
-        fileService.listRecent(5L, 20);
+        fileService.browse().listRecent(5L, 20);
 
         verify(userFileShareRepository).findByFileIdIn(List.of(1L));
         verify(userFileShareRepository, never()).findByFileId(anyLong());
@@ -211,13 +209,13 @@ class FavoritesAndRecentTest {
 
     @Test
     void listRecent_usesDefaultLimitWhenNoneProvided() {
-        ArgumentCaptor<Pageable> pageableCaptor = ArgumentCaptor.forClass(Pageable.class);
+        ArgumentCaptor<Integer> limitCaptor = ArgumentCaptor.forClass(Integer.class);
         when(fileRepository.findByWorkspaceIdAndDeletedAtIsNullAndLastAccessedAtIsNotNullOrderByLastAccessedAtDesc(
-                anyLong(), pageableCaptor.capture())).thenReturn(List.of());
+                anyLong(), limitCaptor.capture())).thenReturn(List.of());
 
-        fileService.listRecent(5L, null);
+        fileService.browse().listRecent(5L, null);
 
-        assertThat(pageableCaptor.getValue().getPageSize()).isEqualTo(20);
+        assertThat(limitCaptor.getValue()).isEqualTo(20);
     }
 
     private FileEntity fileAt(Long id, String filename) {

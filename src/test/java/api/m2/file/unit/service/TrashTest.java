@@ -18,7 +18,6 @@ import api.m2.file.domain.files.FileActivityRepository;
 import api.m2.file.application.files.FileActivityMapper;
 import api.m2.file.domain.files.FileRepository;
 import api.m2.file.application.files.FileActivityLogService;
-import api.m2.file.application.files.FileService;
 import api.m2.file.application.identity.UserService;
 import api.m2.file.infrastructure.files.storage.LocalFsStorageAdapter;
 import api.m2.file.application.identity.WorkspaceService;
@@ -38,6 +37,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -78,12 +78,12 @@ class TrashTest {
     @TempDir
     Path tempDir;
 
-    FileService fileService;
+    FileServices fileService;
 
     @BeforeEach
     void setUp() {
         StorageProperties storageProperties = new StorageProperties(tempDir.toString(), DataSize.ofMegabytes(50), DataSize.ofGigabytes(5));
-        fileService = new FileService(
+        fileService = new FileServices(
                 fileRepository,
                 userFileShareRepository,
                 storageProperties,
@@ -107,7 +107,7 @@ class TrashTest {
         when(fileRepository.findById(1L)).thenReturn(Optional.of(file));
         when(fileRepository.findByWorkspaceIdAndDeletedAtIsNull(5L)).thenReturn(List.of());
 
-        fileService.deleteNode(1L);
+        fileService.trash().deleteNode(1L);
 
         assertThat(file.getDeletedAt()).isNotNull();
         assertThat(Files.exists(Path.of(file.getLocation()))).isTrue();
@@ -123,7 +123,7 @@ class TrashTest {
         when(fileRepository.findById(1L)).thenReturn(Optional.of(folder));
         when(fileRepository.findByWorkspaceIdAndDeletedAtIsNull(5L)).thenReturn(List.of(child, grandchild));
 
-        fileService.deleteNode(1L);
+        fileService.trash().deleteNode(1L);
 
         assertThat(folder.getDeletedAt()).isNotNull();
         assertThat(child.getDeletedAt()).isNotNull();
@@ -136,7 +136,7 @@ class TrashTest {
         file.setDeletedAt(LocalDateTime.now());
         when(fileRepository.findById(1L)).thenReturn(Optional.of(file));
 
-        assertThatThrownBy(() -> fileService.deleteNode(1L)).isInstanceOf(BusinessException.class);
+        assertThatThrownBy(() -> fileService.trash().deleteNode(1L)).isInstanceOf(BusinessException.class);
     }
 
     @Test
@@ -149,7 +149,7 @@ class TrashTest {
         when(fileRepository.findById(1L)).thenReturn(Optional.of(folder));
         when(fileRepository.findByWorkspaceIdAndDeletedAtIsNotNull(5L)).thenReturn(List.of(child));
 
-        fileService.restoreNode(1L);
+        fileService.trash().restoreNode(1L);
 
         assertThat(folder.getDeletedAt()).isNull();
         assertThat(child.getDeletedAt()).isNull();
@@ -161,14 +161,14 @@ class TrashTest {
         FileEntity file = fileAt(1L, "doc.txt", 2L);
         when(fileRepository.findById(1L)).thenReturn(Optional.of(file));
 
-        assertThatThrownBy(() -> fileService.restoreNode(1L)).isInstanceOf(BusinessException.class);
+        assertThatThrownBy(() -> fileService.trash().restoreNode(1L)).isInstanceOf(BusinessException.class);
     }
 
     @Test
     void restoreNode_throwsWhenTheNodeDoesNotExist() {
         when(fileRepository.findById(99L)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> fileService.restoreNode(99L)).isInstanceOf(EntityNotFoundException.class);
+        assertThatThrownBy(() -> fileService.trash().restoreNode(99L)).isInstanceOf(EntityNotFoundException.class);
     }
 
     @Test
@@ -177,7 +177,7 @@ class TrashTest {
         trashed.setDeletedAt(LocalDateTime.now());
         when(fileRepository.findByWorkspaceIdAndDeletedAtIsNotNull(5L)).thenReturn(List.of(trashed));
 
-        List<FileDTO> result = fileService.listTrash(5L);
+        List<FileDTO> result = fileService.trash().listTrash(5L);
 
         assertThat(result).hasSize(1);
         assertThat(result.getFirst().id()).isEqualTo("1");
@@ -195,7 +195,7 @@ class TrashTest {
                 UserFileShare.builder().id(9L).fileId(1L).sharedWithUserId(3L).sharedWithEmail("a@test.com")
                         .permission(SharePermission.READ).createdBy(1L).build()));
 
-        List<FileDTO> result = fileService.listTrash(5L);
+        List<FileDTO> result = fileService.trash().listTrash(5L);
 
         assertThat(result).extracting(dto -> dto.metadata().sharedWithUserCount()).containsExactly(1, 0);
         verify(userFileShareRepository, never()).findByFileId(anyLong());
@@ -207,7 +207,7 @@ class TrashTest {
         Files.writeString(Path.of(expired.getLocation()), "contenido");
         when(fileRepository.findByDeletedAtBefore(any())).thenReturn(List.of(expired));
 
-        fileService.purgeExpiredTrash();
+        fileService.trash().purgeExpiredTrash();
 
         assertThat(Files.exists(Path.of(expired.getLocation()))).isFalse();
         verify(fileRepository).delete(expired);
@@ -229,7 +229,7 @@ class TrashTest {
 
         when(fileRepository.findByDeletedAtBefore(any())).thenReturn(List.of(folder, file));
 
-        fileService.purgeExpiredTrash();
+        fileService.trash().purgeExpiredTrash();
 
         assertThat(Files.exists(parentDir)).isFalse();
         assertThat(Files.exists(childFile)).isFalse();
@@ -239,7 +239,7 @@ class TrashTest {
     void purgeExpiredTrash_doesNothingWhenNothingIsExpired() {
         when(fileRepository.findByDeletedAtBefore(any())).thenReturn(List.of());
 
-        fileService.purgeExpiredTrash();
+        fileService.trash().purgeExpiredTrash();
 
         verify(fileRepository, never()).delete(any());
     }
@@ -252,7 +252,7 @@ class TrashTest {
         when(fileRepository.findById(1L)).thenReturn(Optional.of(trashed));
         when(fileRepository.findByWorkspaceIdAndDeletedAtIsNotNull(5L)).thenReturn(List.of(trashed));
 
-        fileService.purgeNode(1L);
+        fileService.trash().purgeNode(1L);
 
         assertThat(Files.exists(Path.of(trashed.getLocation()))).isFalse();
         verify(fileRepository).delete(trashed);
@@ -269,7 +269,7 @@ class TrashTest {
         when(fileRepository.findById(1L)).thenReturn(Optional.of(folder));
         when(fileRepository.findByWorkspaceIdAndDeletedAtIsNotNull(5L)).thenReturn(List.of(child));
 
-        fileService.purgeNode(1L);
+        fileService.trash().purgeNode(1L);
 
         verify(fileRepository).delete(folder);
         verify(fileRepository).delete(child);
@@ -280,7 +280,7 @@ class TrashTest {
         FileEntity file = fileAt(1L, "doc.txt", 2L);
         when(fileRepository.findById(1L)).thenReturn(Optional.of(file));
 
-        assertThatThrownBy(() -> fileService.purgeNode(1L)).isInstanceOf(BusinessException.class);
+        assertThatThrownBy(() -> fileService.trash().purgeNode(1L)).isInstanceOf(BusinessException.class);
         verify(fileRepository, never()).delete(any());
     }
 
@@ -288,13 +288,136 @@ class TrashTest {
     void purgeNode_throwsWhenTheNodeDoesNotExist() {
         when(fileRepository.findById(99L)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> fileService.purgeNode(99L)).isInstanceOf(EntityNotFoundException.class);
+        assertThatThrownBy(() -> fileService.trash().purgeNode(99L)).isInstanceOf(EntityNotFoundException.class);
     }
 
     private void verifyPublishedEvent(EventType expectedType) {
         ArgumentCaptor<FileTreeChangedEvent> captor = ArgumentCaptor.forClass(FileTreeChangedEvent.class);
         verify(eventPublisher).publishEvent(captor.capture());
         assertThat(captor.getValue().eventType()).isEqualTo(expectedType);
+    }
+
+    @Test
+    void renameNode_alsoRelocatesWhatIsInTheTrash() throws IOException {
+        FileEntity folder = folderAt(1L, "Fotos", 2L);
+        FileEntity trashed = trashedInside(folder);
+        when(fileRepository.findById(1L)).thenReturn(Optional.of(folder));
+        when(fileRepository.findByWorkspaceIdAndDeletedAtIsNull(5L)).thenReturn(List.of(folder));
+        when(fileRepository.findByWorkspaceIdAndDeletedAtIsNotNull(5L)).thenReturn(List.of(trashed));
+
+        fileService.organization().renameNode(1L, "Viajes");
+
+        assertThat(Path.of(trashed.getLocation())).isEqualTo(tempDir.resolve("Viajes").resolve("a.txt")).exists();
+    }
+
+    @Test
+    void moveNode_alsoRelocatesWhatIsInTheTrash() throws IOException {
+        FileEntity folder = folderAt(1L, "Fotos", 2L);
+        FileEntity destination = folderAt(3L, "Archivo", 2L);
+        Files.createDirectories(Path.of(destination.getLocation()));
+        FileEntity trashed = trashedInside(folder);
+        when(fileRepository.findById(1L)).thenReturn(Optional.of(folder));
+        when(fileRepository.findById(3L)).thenReturn(Optional.of(destination));
+        when(fileRepository.findByWorkspaceIdAndDeletedAtIsNull(5L)).thenReturn(List.of(folder, destination));
+        when(fileRepository.findByWorkspaceIdAndDeletedAtIsNotNull(5L)).thenReturn(List.of(trashed));
+
+        fileService.organization().moveNode(1L, 3L);
+
+        assertThat(Path.of(trashed.getLocation()))
+                .isEqualTo(tempDir.resolve("Archivo").resolve("Fotos").resolve("a.txt")).exists();
+    }
+
+    @Test
+    void trashedNodesCannotBeReadEvenBySomeoneTheyWereSharedWith() {
+        FileEntity file = fileAt(1L, "doc.txt", 2L);
+        file.setDeletedAt(LocalDateTime.now());
+        FileEntity folder = folderAt(4L, "Fotos", 2L);
+        folder.setDeletedAt(LocalDateTime.now());
+        when(fileRepository.findById(1L)).thenReturn(Optional.of(file));
+        when(fileRepository.findById(4L)).thenReturn(Optional.of(folder));
+
+        assertThatThrownBy(() -> fileService.download().downloadFile(1L)).isInstanceOf(EntityNotFoundException.class);
+        assertThatThrownBy(() -> fileService.download().getThumbnail(1L)).isInstanceOf(EntityNotFoundException.class);
+        assertThatThrownBy(() -> fileService.browse().getSubtree(4L)).isInstanceOf(EntityNotFoundException.class);
+        assertThatThrownBy(() -> fileService.organization().suggestExpiration(1L)).isInstanceOf(EntityNotFoundException.class);
+        assertThatThrownBy(() -> fileService.browse().getActivity(1L)).isInstanceOf(EntityNotFoundException.class);
+    }
+
+    @Test
+    void listSharedWithMe_leavesOutWhatIsInTheTrash() {
+        FileEntity file = fileAt(1L, "doc.txt", 2L);
+        file.setDeletedAt(LocalDateTime.now());
+        when(userFileShareRepository.findActiveBySharedWithUserId(anyLong(), any()))
+                .thenReturn(List.of(UserFileShare.builder().fileId(1L).build()));
+        when(fileRepository.findById(1L)).thenReturn(Optional.of(file));
+
+        assertThat(fileService.browse().listSharedWithMe()).isEmpty();
+    }
+
+    @Test
+    void nothingCanBeAddedToAFolderInTheTrash() {
+        FileEntity folder = folderAt(4L, "Fotos", 2L);
+        folder.setDeletedAt(LocalDateTime.now());
+        when(fileRepository.findById(4L)).thenReturn(Optional.of(folder));
+
+        assertThatThrownBy(() -> fileService.upload().createFolder(5L, 4L, "Nueva")).isInstanceOf(EntityNotFoundException.class);
+        assertThat(Files.exists(Path.of(folder.getLocation()).resolve("Nueva"))).isFalse();
+    }
+
+    @Test
+    void trashedNodesCannotBeChanged() {
+        FileEntity file = fileAt(1L, "doc.txt", 2L);
+        file.setDeletedAt(LocalDateTime.now());
+        FileEntity folder = folderAt(4L, "Fotos", 2L);
+        folder.setDeletedAt(LocalDateTime.now());
+        when(fileRepository.findById(1L)).thenReturn(Optional.of(file));
+        when(fileRepository.findById(4L)).thenReturn(Optional.of(folder));
+
+        assertThatThrownBy(() -> fileService.organization().renameNode(1L, "otro.txt")).isInstanceOf(EntityNotFoundException.class);
+        assertThatThrownBy(() -> fileService.organization().moveNode(1L, 4L)).isInstanceOf(EntityNotFoundException.class);
+        assertThatThrownBy(() -> fileService.organization().setFavorite(1L, true)).isInstanceOf(EntityNotFoundException.class);
+        assertThatThrownBy(() -> fileService.organization().setFolderCustomization(4L, "red", "star"))
+                .isInstanceOf(EntityNotFoundException.class);
+        assertThatThrownBy(() -> fileService.organization().setExpiration(1L, LocalDate.now()))
+                .isInstanceOf(EntityNotFoundException.class);
+        verify(fileRepository, never()).save(any());
+        assertThat(Path.of(file.getLocation())).exists();
+    }
+
+    @Test
+    void movingAFolderIntoItsOwnTrashedSubfolderIsABusinessError() {
+        FileEntity folder = folderAt(1L, "Fotos", 2L);
+        FileEntity trashed = folderAt(4L, "Viejas", 1L);
+        trashed.setDeletedAt(LocalDateTime.now());
+        when(fileRepository.findById(1L)).thenReturn(Optional.of(folder));
+        when(fileRepository.findById(4L)).thenReturn(Optional.of(trashed));
+        when(fileRepository.findByWorkspaceIdAndDeletedAtIsNotNull(5L)).thenReturn(List.of(trashed));
+
+        assertThatThrownBy(() -> fileService.organization().moveNode(1L, 4L)).isInstanceOf(BusinessException.class);
+    }
+
+    @Test
+    void expiryRemindersSkipTrashedFiles() {
+        FileEntity file = fileAt(1L, "doc.txt", 2L);
+        file.setDeletedAt(LocalDateTime.now());
+        UserFileShare share = UserFileShare.builder().id(9L).fileId(1L).build();
+        when(userFileShareRepository.findByExpiresAtBetweenAndExpiryReminderSentAtIsNull(any(), any()))
+                .thenReturn(List.of(share));
+        when(fileRepository.findById(1L)).thenReturn(Optional.of(file));
+
+        fileService.shareExpiry().sendExpiringShareReminders();
+
+        verify(eventPublisher, never()).publishEvent(any(Object.class));
+        assertThat(share.getExpiryReminderSentAt()).isNull();
+    }
+
+    private FileEntity trashedInside(FileEntity folder) throws IOException {
+        Files.createDirectories(Path.of(folder.getLocation()));
+        Path path = Files.writeString(Path.of(folder.getLocation()).resolve("a.txt"), "contenido");
+        FileEntity trashed = fileAt(9L, "b.txt", folder.getId());
+        trashed.setLocation(path.toString());
+        trashed.setDeletedAt(LocalDateTime.now());
+        return trashed;
     }
 
     private FileEntity fileAt(Long id, String filename, Long parentId) {

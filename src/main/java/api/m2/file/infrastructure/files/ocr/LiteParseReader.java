@@ -1,5 +1,6 @@
 package api.m2.file.infrastructure.files.ocr;
 
+import api.m2.file.application.files.port.DocumentReader;
 import api.m2.file.shared.config.properties.OcrProperties;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
@@ -18,7 +19,7 @@ import java.util.concurrent.TimeUnit;
 
 @Component
 @RequiredArgsConstructor
-public class LiteParseReader {
+public class LiteParseReader implements DocumentReader {
 
     private static final String MAX_PAGES = "50";
     private static final String PDF_DPI = "50";
@@ -29,6 +30,7 @@ public class LiteParseReader {
 
     private final OcrProperties properties;
 
+    @Override
     public String read(Path pdf) throws IOException, InterruptedException {
         Path output = Files.createTempFile("keep-ocr", ".json");
         Path errors = Files.createTempFile("keep-ocr", ".log");
@@ -43,6 +45,7 @@ public class LiteParseReader {
     }
 
     /** Writes page_1.png into the given directory. */
+    @Override
     public void renderFirstPage(Path source, Path directory) throws IOException, InterruptedException {
         Path output = Files.createTempFile("keep-thumb", ".out");
         Path errors = Files.createTempFile("keep-thumb", ".log");

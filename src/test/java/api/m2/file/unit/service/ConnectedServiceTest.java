@@ -1,6 +1,7 @@
 package api.m2.file.unit.service;
 
-import api.m2.file.infrastructure.identity.IdentityClient;
+import api.m2.file.dto.files.UploadedFile;
+import api.m2.file.application.identity.port.IdentityClient;
 import api.m2.file.dto.identity.ApiKeyIdentity;
 import api.m2.file.domain.connections.ConnectionShare;
 import api.m2.file.domain.files.FileEntity;
@@ -11,7 +12,9 @@ import api.m2.file.shared.exception.PermissionDeniedException;
 import api.m2.file.domain.connections.ConnectionShareRepository;
 import api.m2.file.domain.files.FileRepository;
 import api.m2.file.application.connections.ConnectedService;
-import api.m2.file.application.files.FileService;
+import api.m2.file.application.files.FileBrowseService;
+import api.m2.file.application.files.FileDownloadService;
+import api.m2.file.application.files.FileUploadService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.authentication.BadCredentialsException;
@@ -39,8 +42,11 @@ class ConnectedServiceTest {
     private final IdentityClient identityClient = mock(IdentityClient.class);
     private final ConnectionShareRepository shares = mock(ConnectionShareRepository.class);
     private final FileRepository files = mock(FileRepository.class);
-    private final FileService fileService = mock(FileService.class);
-    private final ConnectedService service = new ConnectedService(identityClient, shares, files, fileService);
+    private final FileBrowseService fileBrowseService = mock(FileBrowseService.class);
+    private final FileDownloadService fileDownloadService = mock(FileDownloadService.class);
+    private final FileUploadService fileUploadService = mock(FileUploadService.class);
+    private final ConnectedService service = new ConnectedService(identityClient, shares, files,
+            fileBrowseService, fileDownloadService, fileUploadService);
 
     private final FileEntity child = node(CHILD, SHARED, FileType.FILE);
 
@@ -57,12 +63,12 @@ class ConnectedServiceTest {
     void readsWhatHangsFromASharedFolder() {
         service.download("key", CHILD);
 
-        verify(fileService).download(child);
+        verify(fileDownloadService).download(child);
     }
 
     @Test
     void aMissingFileDoesNotRevealItsPath() {
-        when(fileService.download(child)).thenThrow(new EntityNotFoundException("/srv/files/secret"));
+        when(fileDownloadService.download(child)).thenThrow(new EntityNotFoundException("/srv/files/secret"));
 
         var error = assertThrows(EntityNotFoundException.class, () -> service.download("key", CHILD));
 
@@ -72,7 +78,7 @@ class ConnectedServiceTest {
     @Test
     void hidesWhatIsAboveTheSharedFolder() {
         assertThrows(EntityNotFoundException.class, () -> service.subtree("key", ROOT));
-        verifyNoInteractions(fileService);
+        verifyNoInteractions(fileBrowseService, fileDownloadService, fileUploadService);
     }
 
     @Test
@@ -90,19 +96,19 @@ class ConnectedServiceTest {
         share(SharePermission.READ_WRITE);
         var sub = node(5L, SHARED, FileType.FOLDER);
         when(files.findById(5L)).thenReturn(Optional.of(sub));
-        var upload = mock(MultipartFile.class);
+        var upload = UploadedFile.of(mock(MultipartFile.class));
 
         service.upload("key", 5L, upload);
 
-        verify(fileService).storeUpload(sub, 7L, "Movements", upload);
+        verify(fileUploadService).storeUpload(sub, 7L, "Movements", upload);
     }
 
     @Test
     void readOnlyFolderRejectsUploads() {
-        var upload = mock(MultipartFile.class);
+        var upload = UploadedFile.of(mock(MultipartFile.class));
 
         assertThrows(PermissionDeniedException.class, () -> service.upload("key", SHARED, upload));
-        verifyNoInteractions(fileService);
+        verifyNoInteractions(fileBrowseService, fileDownloadService, fileUploadService);
     }
 
     @Test

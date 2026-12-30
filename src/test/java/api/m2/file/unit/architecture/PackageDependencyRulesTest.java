@@ -17,13 +17,13 @@ class PackageDependencyRulesTest {
 
     @ParameterizedTest
     @CsvSource({
-        "domain, dto|api|application|infrastructure",
-        "dto, api|application|infrastructure",
-        "application, api",
-        "infrastructure, api"
+        "domain, api\\.m2\\.file\\.(dto|api|application|infrastructure)\\.|org\\.springframework\\.",
+        "dto, api\\.m2\\.file\\.(api|application|infrastructure)\\.",
+        "application, api\\.m2\\.file\\.(api|infrastructure)\\.|org\\.springframework\\.(web|http)\\.",
+        "infrastructure, api\\.m2\\.file\\.api\\."
     })
     void layerDoesNotImportForbiddenLayers(String layer, String forbidden) throws IOException {
-        var pattern = Pattern.compile("api\\.m2\\.file\\.(" + forbidden + ")\\.");
+        var pattern = Pattern.compile(forbidden);
 
         try (var files = Files.walk(ROOT.resolve(layer))) {
             var sources = files.filter(Files::isRegularFile).toList();

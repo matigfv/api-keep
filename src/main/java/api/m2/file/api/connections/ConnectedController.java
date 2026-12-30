@@ -5,6 +5,7 @@ import api.m2.file.dto.connections.ConnectionFolder;
 import api.m2.file.application.connections.ConnectedService;
 import io.swagger.v3.oas.annotations.Operation;
 import lombok.RequiredArgsConstructor;
+import api.m2.file.dto.files.UploadedFile;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -56,7 +57,7 @@ public class ConnectedController {
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION, disposition.toString())
                 .contentType(mediaTypeOf(file.contentType()))
-                .body(file.body());
+                .body(file.body()::writeTo);
     }
 
     /** The stored type is whatever the uploader declared, so it may not parse. */
@@ -73,6 +74,6 @@ public class ConnectedController {
     @ResponseStatus(HttpStatus.CREATED)
     public FileDTO upload(@RequestHeader(name = KEY_HEADER, required = false) String key, @PathVariable Long id,
                           @RequestPart("file") MultipartFile file) {
-        return connectedService.upload(key, id, file);
+        return connectedService.upload(key, id, UploadedFile.of(file));
     }
 }

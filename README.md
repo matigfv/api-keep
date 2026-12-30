@@ -106,6 +106,16 @@ docker run -p 8081:8081 \
   api-keep
 ```
 
+### All-in-one image
+
+`mferrerovilas/keep` serves the API and the frontend on the same port. Mount your own settings over `/app/web/config.js` (see `web/config.js`):
+
+```bash
+docker run -v ./config.js:/app/web/config.js:ro -p 8080:8081 mferrerovilas/keep
+```
+
+It still needs the same environment variables, database and services as the API image. It is built from the latest frontend image; run the CI workflow again to pick up a newer frontend.
+
 ## API Overview
 
 All endpoints are under `/v1` and require a valid Keycloak-issued JWT.
@@ -156,7 +166,13 @@ infrastructure/  adapters; Spring Data under datasource/jpa
 shared/          configuration, security, exceptions
 ```
 
-`PackageDependencyRulesTest` enforces the dependency rules between layers.
+Outbound ports live in `domain` (repositories, storage) or, when they exchange `dto` types, in `application/<feature>/port` (api-identity, document reader). `infrastructure` implements them.
+
+File use cases are split into browse, upload, download, organization and trash services, with share expiry under `sharing`.
+
+`PackageDependencyRulesTest` enforces the dependency rules between layers: `domain` imports no Spring and no other layer, and `application` imports neither `infrastructure` nor web types.
+
+Calls to api-identity time out after `IDENTITY_CONNECT_TIMEOUT` (default `5s`) and `IDENTITY_READ_TIMEOUT` (default `10s`).
 
 ## Testing
 

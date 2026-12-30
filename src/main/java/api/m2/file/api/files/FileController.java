@@ -1,6 +1,7 @@
 package api.m2.file.api.files;
 
 import api.m2.file.dto.files.SetExpirationRequest;
+import api.m2.file.dto.files.UploadedFile;
 import api.m2.file.dto.files.ExpirySuggestion;
 import api.m2.file.dto.files.OcrReprocessResponse;
 import api.m2.file.application.files.ocr.PdfOcrService;
@@ -14,7 +15,11 @@ import api.m2.file.dto.files.RenameNodeRequest;
 import api.m2.file.dto.files.SetFavoriteRequest;
 import api.m2.file.dto.files.SetFolderCustomizationRequest;
 import api.m2.file.dto.files.WorkspaceUsageResponse;
-import api.m2.file.application.files.FileService;
+import api.m2.file.application.files.FileBrowseService;
+import api.m2.file.application.files.FileDownloadService;
+import api.m2.file.application.files.FileOrganizationService;
+import api.m2.file.application.files.FileUploadService;
+import api.m2.file.application.files.TrashService;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -56,7 +61,11 @@ public class FileController {
 
     private static final Duration THUMBNAIL_CACHE = Duration.ofDays(30);
 
-    private final FileService fileService;
+    private final FileBrowseService fileBrowseService;
+    private final FileDownloadService fileDownloadService;
+    private final FileOrganizationService fileOrganizationService;
+    private final FileUploadService fileUploadService;
+    private final TrashService trashService;
     private final PdfOcrService pdfOcrService;
 
     @Operation(
@@ -90,7 +99,7 @@ public class FileController {
     @GetMapping("/tree")
     public FileDTO listFiles(
             @Parameter(description = "ID del workspace") @RequestParam Long workspaceId) {
-        return fileService.getPersonalFolder(workspaceId);
+        return fileBrowseService.getPersonalFolder(workspaceId);
     }
 
     @Operation(
@@ -105,7 +114,7 @@ public class FileController {
     @GetMapping("/{id}/download")
     public ResponseEntity<StreamingResponseBody> downloadFile(
             @Parameter(description = "ID del archivo o carpeta a descargar") @PathVariable Long id) {
-        DownloadableFile file = fileService.downloadFile(id);
+        DownloadableFile file = fileDownloadService.downloadFile(id);
 
         ContentDisposition contentDisposition = ContentDisposition.attachment()
                 .filename(file.filename())
@@ -114,7 +123,7 @@ public class FileController {
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION, contentDisposition.toString())
                 .contentType(MediaType.parseMediaType(file.contentType()))
-                .body(file.body());
+                .body(file.body()::writeTo);
     }
 
     @Operation(
@@ -129,25 +138,25 @@ public class FileController {
     public ResponseEntity<Resource> getThumbnail(@PathVariable Long id) {
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.maxAge(THUMBNAIL_CACHE).cachePrivate())
-                .body(new FileSystemResource(fileService.getThumbnail(id)));
+                .body(new FileSystemResource(fileDownloadService.getThumbnail(id)));
     }
 
     @Operation(summary = "Fecha de vencimiento leída del contenido del archivo, o `null` si no se encontró")
     @GetMapping("/{id}/expiration/suggestion")
     public ExpirySuggestion suggestExpiration(@PathVariable Long id) {
-        return fileService.suggestExpiration(id);
+        return fileOrganizationService.suggestExpiration(id);
     }
 
     @Operation(summary = "Definir o quitar (`null`) la fecha de vencimiento de un archivo")
     @PatchMapping("/{id}/expiration")
     public FileDTO setExpiration(@PathVariable Long id, @RequestBody SetExpirationRequest request) {
-        return fileService.setExpiration(id, request.expiresOn());
+        return fileOrganizationService.setExpiration(id, request.expiresOn());
     }
 
     @Operation(summary = "Archivos vencidos o por vencer en los próximos 60 días")
     @GetMapping("/expiring")
     public List<FileDTO> listExpiring(@RequestParam Long workspaceId) {
-        return fileService.listExpiring(workspaceId);
+        return fileBrowseService.listExpiring(workspaceId);
     }
 
     @Operation(
@@ -172,7 +181,7 @@ public class FileController {
             @Parameter(description = "ID del workspace") @RequestParam Long workspaceId,
             @Parameter(description = "ID de la carpeta destino; si se omite, va a la raíz del workspace")
             @RequestParam(value = "parentId", required = false) Long parentId) {
-        return fileService.uploadFile(workspaceId, parentId, file);
+        return fileUploadService.uploadFile(workspaceId, parentId, UploadedFile.of(file));
     }
 
     @Operation(
@@ -187,7 +196,7 @@ public class FileController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public FileDTO createFolder(@Valid @RequestBody CreateFolderRequest request) {
-        return fileService.createFolder(request.workspaceId(), request.parentId(), request.name());
+        return fileUploadService.createFolder(request.workspaceId(), request.parentId(), request.name());
     }
 
     @Operation(
@@ -204,7 +213,7 @@ public class FileController {
     public FileDTO renameNode(
             @Parameter(description = "ID del archivo o carpeta a renombrar") @PathVariable Long id,
             @Valid @RequestBody RenameNodeRequest request) {
-        return fileService.renameNode(id, request.name());
+        return fileOrganizationService.renameNode(id, request.name());
     }
 
     @Operation(
@@ -213,7 +222,7 @@ public class FileController {
             responses = {
                     @ApiResponse(responseCode = "200", description = "Movido correctamente"),
                     @ApiResponse(responseCode = "400", description = "Es la carpeta raíz, se intenta mover dentro de sí misma "
-                            + "o de una subcarpeta suya, o ya existe un archivo/carpeta con ese nombre en el destino", content = @Content),
+                            + "o de una sub carpeta suya, o ya existe un archivo/carpeta con ese nombre en el destino", content = @Content),
                     @ApiResponse(responseCode = "403", description = "Sin permisos sobre el archivo/carpeta o el destino", content = @Content),
                     @ApiResponse(responseCode = "404", description = "El archivo/carpeta o el destino no existen", content = @Content),
             }
@@ -222,7 +231,7 @@ public class FileController {
     public FileDTO moveNode(
             @Parameter(description = "ID del archivo o carpeta a mover") @PathVariable Long id,
             @RequestBody MoveNodeRequest request) {
-        return fileService.moveNode(id, request.parentId());
+        return fileOrganizationService.moveNode(id, request.parentId());
     }
 
     @Operation(
@@ -239,7 +248,7 @@ public class FileController {
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteNode(@Parameter(description = "ID del archivo o carpeta a eliminar") @PathVariable Long id) {
-        fileService.deleteNode(id);
+        trashService.deleteNode(id);
     }
 
     @Operation(
@@ -258,7 +267,7 @@ public class FileController {
     @DeleteMapping("/{id}/purge")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void purgeNode(@Parameter(description = "ID del archivo o carpeta a purgar") @PathVariable Long id) {
-        fileService.purgeNode(id);
+        trashService.purgeNode(id);
     }
 
     @Operation(
@@ -270,7 +279,7 @@ public class FileController {
     )
     @GetMapping("/trash")
     public List<FileDTO> listTrash(@Parameter(description = "ID del workspace") @RequestParam Long workspaceId) {
-        return fileService.listTrash(workspaceId);
+        return trashService.listTrash(workspaceId);
     }
 
     @Operation(
@@ -284,7 +293,7 @@ public class FileController {
     )
     @PostMapping("/{id}/restore")
     public FileDTO restoreNode(@Parameter(description = "ID del archivo o carpeta a restaurar") @PathVariable Long id) {
-        return fileService.restoreNode(id);
+        return trashService.restoreNode(id);
     }
 
     @Operation(
@@ -303,7 +312,7 @@ public class FileController {
     @GetMapping("/usage")
     public WorkspaceUsageResponse getWorkspaceUsage(
             @Parameter(description = "ID del workspace") @RequestParam Long workspaceId) {
-        return fileService.getWorkspaceUsage(workspaceId);
+        return fileBrowseService.getWorkspaceUsage(workspaceId);
     }
 
     @Operation(
@@ -327,7 +336,7 @@ public class FileController {
     public List<FileSearchResult> searchFiles(
             @Parameter(description = "ID del workspace") @RequestParam Long workspaceId,
             @Parameter(description = "Texto a buscar en el nombre y, si aplica, el contenido") @RequestParam String query) {
-        return fileService.searchFiles(workspaceId, query);
+        return fileBrowseService.searchFiles(workspaceId, query);
     }
 
     @Operation(
@@ -342,7 +351,7 @@ public class FileController {
     public FileDTO setFavorite(
             @Parameter(description = "ID del archivo o carpeta") @PathVariable Long id,
             @RequestBody SetFavoriteRequest request) {
-        return fileService.setFavorite(id, request.favorite());
+        return fileOrganizationService.setFavorite(id, request.favorite());
     }
 
     @Operation(
@@ -354,7 +363,7 @@ public class FileController {
     )
     @GetMapping("/favorites")
     public List<FileDTO> listFavorites(@Parameter(description = "ID del workspace") @RequestParam Long workspaceId) {
-        return fileService.listFavorites(workspaceId);
+        return fileBrowseService.listFavorites(workspaceId);
     }
 
     @Operation(
@@ -372,7 +381,7 @@ public class FileController {
     public FileDTO setFolderCustomization(
             @Parameter(description = "ID de la carpeta") @PathVariable Long id,
             @RequestBody SetFolderCustomizationRequest request) {
-        return fileService.setFolderCustomization(id, request.color(), request.icon());
+        return fileOrganizationService.setFolderCustomization(id, request.color(), request.icon());
     }
 
     @Operation(
@@ -390,7 +399,7 @@ public class FileController {
             @Parameter(description = "ID del workspace") @RequestParam Long workspaceId,
             @Parameter(description = "Cantidad máxima de resultados (default 20)")
             @RequestParam(required = false) Integer limit) {
-        return fileService.listRecent(workspaceId, limit);
+        return fileBrowseService.listRecent(workspaceId, limit);
     }
 
     @Operation(
@@ -408,7 +417,7 @@ public class FileController {
     )
     @GetMapping("/{id}/subtree")
     public FileDTO getSubtree(@Parameter(description = "ID de la carpeta") @PathVariable Long id) {
-        return fileService.getSubtree(id);
+        return fileBrowseService.getSubtree(id);
     }
 
     @Operation(
@@ -423,6 +432,6 @@ public class FileController {
     )
     @GetMapping("/{id}/activity")
     public List<FileActivityResponse> getActivity(@Parameter(description = "ID del archivo o carpeta") @PathVariable Long id) {
-        return fileService.getActivity(id);
+        return fileBrowseService.getActivity(id);
     }
 }

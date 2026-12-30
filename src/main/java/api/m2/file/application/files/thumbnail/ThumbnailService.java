@@ -3,7 +3,7 @@ package api.m2.file.application.files.thumbnail;
 import api.m2.file.shared.config.properties.StorageProperties;
 import api.m2.file.domain.files.FileEntity;
 import api.m2.file.shared.exception.EntityNotFoundException;
-import api.m2.file.infrastructure.files.ocr.LiteParseReader;
+import api.m2.file.application.files.port.DocumentReader;
 import api.m2.file.domain.files.StorageAdapter;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -32,7 +32,7 @@ public class ThumbnailService {
 
     private final StorageProperties storageProperties;
     private final StorageAdapter storageAdapter;
-    private final LiteParseReader reader;
+    private final DocumentReader reader;
     // One render at a time: the server is a Raspberry Pi.
     private final ReentrantLock rendering = new ReentrantLock();
     // Forgotten on restart, so a transient failure heals with the next deploy.

@@ -16,7 +16,6 @@ import api.m2.file.domain.files.FileActivityRepository;
 import api.m2.file.application.files.FileActivityMapper;
 import api.m2.file.dto.files.FileDTO;
 import api.m2.file.application.files.FileActivityLogService;
-import api.m2.file.application.files.FileService;
 import api.m2.file.application.identity.UserService;
 import api.m2.file.infrastructure.files.storage.LocalFsStorageAdapter;
 import api.m2.file.application.identity.WorkspaceService;
@@ -72,12 +71,12 @@ class UserFileShareListingTest {
     @TempDir
     Path tempDir;
 
-    FileService fileService;
+    FileServices fileService;
 
     @BeforeEach
     void setUp() {
         StorageProperties storageProperties = new StorageProperties(tempDir.toString(), DataSize.ofMegabytes(50), DataSize.ofGigabytes(5));
-        fileService = new FileService(
+        fileService = new FileServices(
                 fileRepository,
                 userFileShareRepository,
                 storageProperties,
@@ -102,7 +101,7 @@ class UserFileShareListingTest {
         when(userFileShareRepository.findActiveBySharedWithUserId(eq(1L), any())).thenReturn(List.of(share));
         when(fileRepository.findById(10L)).thenReturn(Optional.of(sharedFile));
 
-        List<FileDTO> result = fileService.listSharedWithMe();
+        List<FileDTO> result = fileService.browse().listSharedWithMe();
 
         assertThat(result).hasSize(1);
         assertThat(result.getFirst().id()).isEqualTo("10");
@@ -113,7 +112,7 @@ class UserFileShareListingTest {
     void listSharedWithMe_onlyAsksTheRepositoryForActiveGrants() {
         when(userFileShareRepository.findActiveBySharedWithUserId(eq(1L), any())).thenReturn(List.of());
 
-        fileService.listSharedWithMe();
+        fileService.browse().listSharedWithMe();
 
         verify(userFileShareRepository, never()).findByFileId(anyLong());
     }
@@ -126,7 +125,7 @@ class UserFileShareListingTest {
         ArgumentCaptor<LocalDateTime> cutoffCaptor = ArgumentCaptor.forClass(LocalDateTime.class);
         when(userFileShareRepository.findByExpiresAtBefore(cutoffCaptor.capture())).thenReturn(List.of(expired));
 
-        fileService.purgeExpiredUserShares();
+        fileService.shareExpiry().purgeExpiredUserShares();
 
         verify(userFileShareRepository).deleteAll(List.of(expired));
         assertThat(cutoffCaptor.getValue()).isNotNull();
@@ -136,7 +135,7 @@ class UserFileShareListingTest {
     void purgeExpiredUserShares_doesNothingWhenNothingHasExpired() {
         when(userFileShareRepository.findByExpiresAtBefore(any())).thenReturn(List.of());
 
-        fileService.purgeExpiredUserShares();
+        fileService.shareExpiry().purgeExpiredUserShares();
 
         verify(userFileShareRepository, never()).deleteAll(any());
     }
@@ -151,7 +150,7 @@ class UserFileShareListingTest {
                 .thenReturn(List.of(expiringSoon));
         when(fileRepository.findById(10L)).thenReturn(Optional.of(sharedFile));
 
-        fileService.sendExpiringShareReminders();
+        fileService.shareExpiry().sendExpiringShareReminders();
 
         ArgumentCaptor<UserFileShareEvent> captor = ArgumentCaptor.forClass(UserFileShareEvent.class);
         verify(eventPublisher).publishEvent(captor.capture());
@@ -169,7 +168,7 @@ class UserFileShareListingTest {
         when(userFileShareRepository.findByExpiresAtBetweenAndExpiryReminderSentAtIsNull(any(), any()))
                 .thenReturn(List.of());
 
-        fileService.sendExpiringShareReminders();
+        fileService.shareExpiry().sendExpiringShareReminders();
 
         verify(eventPublisher, never()).publishEvent(any());
         verify(userFileShareRepository, never()).saveAll(any());

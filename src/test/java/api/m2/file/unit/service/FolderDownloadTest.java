@@ -11,7 +11,6 @@ import api.m2.file.application.files.FileActivityMapper;
 import api.m2.file.domain.files.FileRepository;
 import api.m2.file.domain.sharing.UserFileShareRepository;
 import api.m2.file.application.files.FileActivityLogService;
-import api.m2.file.application.files.FileService;
 import api.m2.file.application.identity.UserService;
 import api.m2.file.infrastructure.files.storage.LocalFsStorageAdapter;
 import api.m2.file.application.identity.WorkspaceService;
@@ -69,12 +68,12 @@ class FolderDownloadTest {
     @TempDir
     Path tempDir;
 
-    FileService fileService;
+    FileServices fileService;
 
     @BeforeEach
     void setUp() {
         StorageProperties storageProperties = new StorageProperties(tempDir.toString(), DataSize.ofMegabytes(50), DataSize.ofGigabytes(5));
-        fileService = new FileService(
+        fileService = new FileServices(
                 fileRepository,
                 userFileShareRepository,
                 storageProperties,
@@ -113,7 +112,7 @@ class FolderDownloadTest {
         when(fileRepository.findById(1L)).thenReturn(Optional.of(folder));
         when(fileRepository.findByWorkspaceIdAndDeletedAtIsNull(5L)).thenReturn(List.of(folder, kept));
 
-        var result = fileService.downloadFile(1L);
+        var result = fileService.download().downloadFile(1L);
 
         List<String> zipEntries = new ArrayList<>();
         ByteArrayOutputStream out = new ByteArrayOutputStream();

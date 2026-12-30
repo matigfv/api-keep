@@ -1,6 +1,6 @@
 package api.m2.file.unit.service;
 
-import api.m2.file.infrastructure.identity.IdentityClient;
+import api.m2.file.application.identity.port.IdentityClient;
 import api.m2.file.dto.identity.ApiKeyDTO;
 import api.m2.file.domain.connections.ConnectionShare;
 import api.m2.file.domain.files.FileEntity;

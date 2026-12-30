@@ -14,7 +14,6 @@ import api.m2.file.domain.files.FileActivityRepository;
 import api.m2.file.application.files.FileActivityMapper;
 import api.m2.file.domain.files.FileRepository;
 import api.m2.file.application.files.FileActivityLogService;
-import api.m2.file.application.files.FileService;
 import api.m2.file.application.identity.UserService;
 import api.m2.file.infrastructure.files.storage.LocalFsStorageAdapter;
 import api.m2.file.application.identity.WorkspaceService;
@@ -66,12 +65,12 @@ class FolderCustomizationTest {
     @TempDir
     Path tempDir;
 
-    FileService fileService;
+    FileServices fileService;
 
     @BeforeEach
     void setUp() {
         StorageProperties storageProperties = new StorageProperties(tempDir.toString(), DataSize.ofMegabytes(50), DataSize.ofGigabytes(5));
-        fileService = new FileService(
+        fileService = new FileServices(
                 fileRepository,
                 userFileShareRepository,
                 storageProperties,
@@ -93,7 +92,7 @@ class FolderCustomizationTest {
         FileEntity folder = folderAt(1L, "Viajes");
         when(fileRepository.findById(1L)).thenReturn(Optional.of(folder));
 
-        FileDTO result = fileService.setFolderCustomization(1L, "#4a6fa5", "rocket");
+        FileDTO result = fileService.organization().setFolderCustomization(1L, "#4a6fa5", "rocket");
 
         assertThat(folder.getFolderColor()).isEqualTo("#4a6fa5");
         assertThat(folder.getFolderIcon()).isEqualTo("rocket");
@@ -109,7 +108,7 @@ class FolderCustomizationTest {
         folder.setFolderIcon("rocket");
         when(fileRepository.findById(1L)).thenReturn(Optional.of(folder));
 
-        FileDTO result = fileService.setFolderCustomization(1L, null, null);
+        FileDTO result = fileService.organization().setFolderCustomization(1L, null, null);
 
         assertThat(folder.getFolderColor()).isNull();
         assertThat(folder.getFolderIcon()).isNull();
@@ -121,7 +120,7 @@ class FolderCustomizationTest {
     void setFolderCustomization_throwsWhenTheNodeDoesNotExist() {
         when(fileRepository.findById(99L)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> fileService.setFolderCustomization(99L, "#4a6fa5", "rocket"))
+        assertThatThrownBy(() -> fileService.organization().setFolderCustomization(99L, "#4a6fa5", "rocket"))
                 .isInstanceOf(EntityNotFoundException.class);
     }
 
@@ -136,7 +135,7 @@ class FolderCustomizationTest {
                 .build();
         when(fileRepository.findById(1L)).thenReturn(Optional.of(file));
 
-        assertThatThrownBy(() -> fileService.setFolderCustomization(1L, "#4a6fa5", "rocket"))
+        assertThatThrownBy(() -> fileService.organization().setFolderCustomization(1L, "#4a6fa5", "rocket"))
                 .isInstanceOf(BusinessException.class);
     }
 

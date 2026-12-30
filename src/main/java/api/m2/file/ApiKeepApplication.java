@@ -4,6 +4,7 @@ import api.m2.file.shared.config.WebBindingRuntimeHints;
 import api.m2.file.shared.config.properties.CorsProperties;
 import api.m2.file.shared.config.properties.JwtConverterProperties;
 import api.m2.file.shared.config.properties.JwtProperties;
+import api.m2.file.shared.config.properties.IdentityProperties;
 import api.m2.file.shared.config.properties.OcrProperties;
 import api.m2.file.shared.config.properties.StorageProperties;
 import org.springframework.boot.SpringApplication;
@@ -17,7 +18,7 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 @EnableCaching
 @EnableScheduling
 @EnableConfigurationProperties({JwtProperties.class, JwtConverterProperties.class, StorageProperties.class, CorsProperties.class,
-        OcrProperties.class})
+        OcrProperties.class, IdentityProperties.class})
 @ImportRuntimeHints(WebBindingRuntimeHints.class)
 
 public class ApiKeepApplication {

@@ -1,6 +1,6 @@
 package api.m2.file.application.files.ocr;
 
-import api.m2.file.infrastructure.files.ocr.LiteParseReader;
+import api.m2.file.application.files.port.DocumentReader;
 import api.m2.file.shared.config.properties.OcrProperties;
 import api.m2.file.domain.files.FileEntity;
 import api.m2.file.domain.files.OcrStatus;
@@ -34,7 +34,7 @@ public class PdfOcrService {
 
     private final FileRepository fileRepository;
     private final StorageAdapter storageAdapter;
-    private final LiteParseReader reader;
+    private final DocumentReader reader;
     private final OcrProperties properties;
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
 

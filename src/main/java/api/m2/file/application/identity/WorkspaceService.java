@@ -1,6 +1,6 @@
 package api.m2.file.application.identity;
 
-import api.m2.file.infrastructure.identity.IdentityClient;
+import api.m2.file.application.identity.port.IdentityClient;
 import api.m2.file.dto.identity.AcceptRejectInvitationDTO;
 import api.m2.file.dto.identity.AddWorkspaceRecord;
 import api.m2.file.dto.identity.WorkspaceSendInvitationDTO;
@@ -10,7 +10,6 @@ import api.m2.file.dto.identity.WorkspaceMemberDTO;
 import api.m2.file.shared.config.CacheConfiguration;
 import api.m2.file.domain.settings.UserSettingKey;
 import api.m2.file.shared.exception.BusinessException;
-import api.m2.file.shared.exception.PermissionDeniedException;
 import api.m2.file.application.settings.UserSettingService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -18,7 +17,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.client.RestClientResponseException;
 
 import java.util.List;
 
@@ -36,11 +34,7 @@ public class WorkspaceService {
 
     @Cacheable(cacheNames = CacheConfiguration.USER_CACHE, key = "'membership:' + #workspaceId + ':' + #userId")
     public void verifyUserIsMemberOfWorkspace(Long workspaceId, Long userId) {
-        try {
-            identityClient.verifyMembership(workspaceId, userId);
-        } catch (RestClientResponseException e) {
-            throw new PermissionDeniedException("No tienes permiso para operar sobre este recurso");
-        }
+        identityClient.verifyMembership(workspaceId, userId);
     }
 
     @Transactional

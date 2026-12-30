@@ -4,7 +4,6 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
-import org.springframework.data.domain.Pageable;
 
 public interface FileRepository {
 
@@ -38,7 +37,7 @@ public interface FileRepository {
 
     List<FileEntity> findByWorkspaceIdAndDeletedAtIsNullAndExpiresOnLessThanEqualOrderByExpiresOn(Long workspaceId, LocalDate limit);
 
-    List<FileEntity> findByWorkspaceIdAndDeletedAtIsNullAndLastAccessedAtIsNotNullOrderByLastAccessedAtDesc(Long workspaceId, Pageable pageable);
+    List<FileEntity> findByWorkspaceIdAndDeletedAtIsNullAndLastAccessedAtIsNotNullOrderByLastAccessedAtDesc(Long workspaceId, int limit);
 
     FileEntity save(FileEntity entity);
 

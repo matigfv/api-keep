@@ -3,7 +3,7 @@ package api.m2.file.unit.service;
 import api.m2.file.shared.config.properties.StorageProperties;
 import api.m2.file.domain.files.FileEntity;
 import api.m2.file.shared.exception.EntityNotFoundException;
-import api.m2.file.infrastructure.files.ocr.LiteParseReader;
+import api.m2.file.application.files.port.DocumentReader;
 import api.m2.file.domain.files.StorageAdapter;
 import api.m2.file.application.files.thumbnail.ThumbnailService;
 import org.junit.jupiter.api.BeforeEach;
@@ -33,7 +33,7 @@ class ThumbnailServiceTest {
     @Mock
     StorageAdapter storageAdapter;
     @Mock
-    LiteParseReader reader;
+    DocumentReader reader;
 
     ThumbnailService service;
 
