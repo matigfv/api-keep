@@ -1,13 +1,13 @@
 package api.m2.file.unit.service;
 
-import api.m2.file.clients.identity.response.WorkspaceInvitationDTO;
-import api.m2.file.enums.EventType;
-import api.m2.file.enums.InvitationStatus;
-import api.m2.file.enums.WorkspaceRole;
-import api.m2.file.events.InvitationAcceptedReceivedEvent;
-import api.m2.file.events.InvitationReceivedEvent;
-import api.m2.file.record.events.EventWrapper;
-import api.m2.file.service.publishing.InvitationPublishServiceWebSocket;
+import api.m2.file.dto.identity.WorkspaceInvitationDTO;
+import api.m2.file.domain.shared.EventType;
+import api.m2.file.domain.identity.InvitationStatus;
+import api.m2.file.domain.identity.WorkspaceRole;
+import api.m2.file.event.identity.InvitationAcceptedReceivedEvent;
+import api.m2.file.event.identity.InvitationReceivedEvent;
+import api.m2.file.shared.websocket.EventWrapper;
+import api.m2.file.infrastructure.identity.InvitationPublishServiceWebSocket;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;

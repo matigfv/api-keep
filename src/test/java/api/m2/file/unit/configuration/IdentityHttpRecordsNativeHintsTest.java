@@ -1,7 +1,7 @@
 package api.m2.file.unit.configuration;
 
-import api.m2.file.clients.identity.requests.SetDefaultWorkspaceRequest;
-import api.m2.file.configuration.WebBindingRuntimeHints;
+import api.m2.file.dto.identity.SetDefaultWorkspaceRequest;
+import api.m2.file.shared.config.WebBindingRuntimeHints;
 import org.junit.jupiter.api.Test;
 import org.springframework.aot.hint.MemberCategory;
 import org.springframework.aot.hint.RuntimeHints;

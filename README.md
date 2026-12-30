@@ -142,6 +142,22 @@ Connect to `/ws` (SockJS) and subscribe to, per workspace:
 
 Each message is `{ eventType, message }`, where `message` is the affected file's metadata.
 
+## Architecture
+
+Layer-first hexagonal layout under `api.m2.file`, with features inside each layer:
+
+```
+api/             REST controllers
+application/     services and mappers
+domain/          JPA entities, enums and ports
+dto/             request and response records
+event/           application events
+infrastructure/  adapters; Spring Data under datasource/jpa
+shared/          configuration, security, exceptions
+```
+
+`PackageDependencyRulesTest` enforces the dependency rules between layers.
+
 ## Testing
 
 ```bash

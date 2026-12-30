@@ -1,23 +1,23 @@
 package api.m2.file.unit.service;
 
-import api.m2.file.service.thumbnail.ThumbnailService;
-import api.m2.file.clients.identity.response.UserMe;
-import api.m2.file.configuration.properties.StorageProperties;
-import api.m2.file.entity.FileEntity;
-import api.m2.file.entity.UserFileShare;
-import api.m2.file.enums.FileType;
-import api.m2.file.enums.SharePermission;
-import api.m2.file.exceptions.PermissionDeniedException;
-import api.m2.file.mappers.FileDTOMapper;
-import api.m2.file.repository.UserFileShareRepository;
-import api.m2.file.repository.FileActivityRepository;
-import api.m2.file.mappers.FileActivityMapper;
-import api.m2.file.repository.FileRepository;
-import api.m2.file.service.FileActivityLogService;
-import api.m2.file.service.FileService;
-import api.m2.file.service.UserService;
-import api.m2.file.service.storage.LocalFsStorageAdapter;
-import api.m2.file.service.workspace.WorkspaceService;
+import api.m2.file.application.files.thumbnail.ThumbnailService;
+import api.m2.file.dto.identity.UserMe;
+import api.m2.file.shared.config.properties.StorageProperties;
+import api.m2.file.domain.files.FileEntity;
+import api.m2.file.domain.sharing.UserFileShare;
+import api.m2.file.domain.files.FileType;
+import api.m2.file.domain.sharing.SharePermission;
+import api.m2.file.shared.exception.PermissionDeniedException;
+import api.m2.file.application.files.FileDTOMapper;
+import api.m2.file.domain.sharing.UserFileShareRepository;
+import api.m2.file.domain.files.FileActivityRepository;
+import api.m2.file.application.files.FileActivityMapper;
+import api.m2.file.domain.files.FileRepository;
+import api.m2.file.application.files.FileActivityLogService;
+import api.m2.file.application.files.FileService;
+import api.m2.file.application.identity.UserService;
+import api.m2.file.infrastructure.files.storage.LocalFsStorageAdapter;
+import api.m2.file.application.identity.WorkspaceService;
 import org.springframework.util.unit.DataSize;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -113,7 +113,7 @@ class FileServiceAccessTest {
         when(fileRepository.findById(2L)).thenReturn(Optional.of(folder(2L, null)));
 
         assertThatThrownBy(() -> fileService.setExpiration(2L, java.time.LocalDate.now()))
-                .isInstanceOf(api.m2.file.exceptions.BusinessException.class);
+                .isInstanceOf(api.m2.file.shared.exception.BusinessException.class);
     }
 
     private FileEntity folder(Long id, Long parentId) {

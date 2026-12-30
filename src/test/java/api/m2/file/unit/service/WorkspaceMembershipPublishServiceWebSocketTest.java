@@ -1,9 +1,9 @@
 package api.m2.file.unit.service;
 
-import api.m2.file.enums.EventType;
-import api.m2.file.events.MemberRemovedReceivedEvent;
-import api.m2.file.record.events.EventWrapper;
-import api.m2.file.service.publishing.WorkspaceMembershipPublishServiceWebSocket;
+import api.m2.file.domain.shared.EventType;
+import api.m2.file.event.identity.MemberRemovedReceivedEvent;
+import api.m2.file.shared.websocket.EventWrapper;
+import api.m2.file.infrastructure.identity.WorkspaceMembershipPublishServiceWebSocket;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;

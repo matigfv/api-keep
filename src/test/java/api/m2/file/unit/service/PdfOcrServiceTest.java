@@ -1,12 +1,12 @@
 package api.m2.file.unit.service;
 
-import api.m2.file.configuration.properties.OcrProperties;
-import api.m2.file.entity.FileEntity;
-import api.m2.file.enums.OcrStatus;
-import api.m2.file.repository.FileRepository;
-import api.m2.file.service.ocr.LiteParseReader;
-import api.m2.file.service.ocr.PdfOcrService;
-import api.m2.file.service.storage.LocalFsStorageAdapter;
+import api.m2.file.shared.config.properties.OcrProperties;
+import api.m2.file.domain.files.FileEntity;
+import api.m2.file.domain.files.OcrStatus;
+import api.m2.file.domain.files.FileRepository;
+import api.m2.file.infrastructure.files.ocr.LiteParseReader;
+import api.m2.file.application.files.ocr.PdfOcrService;
+import api.m2.file.infrastructure.files.storage.LocalFsStorageAdapter;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

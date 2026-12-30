@@ -1,6 +1,6 @@
 package api.m2.file.unit.service;
 
-import api.m2.file.service.ocr.ExpiryDateFinder;
+import api.m2.file.application.files.ocr.ExpiryDateFinder;
 import org.junit.jupiter.api.Test;
 
 import java.time.LocalDate;

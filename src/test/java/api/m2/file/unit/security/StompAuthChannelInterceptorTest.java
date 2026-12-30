@@ -1,12 +1,12 @@
 package api.m2.file.unit.security;
 
-import api.m2.file.configuration.properties.JwtConverterProperties;
-import api.m2.file.clients.identity.response.UserMe;
-import api.m2.file.exceptions.PermissionDeniedException;
-import api.m2.file.security.JwtAuthenticationConverter;
-import api.m2.file.security.StompAuthChannelInterceptor;
-import api.m2.file.service.UserService;
-import api.m2.file.service.workspace.WorkspaceService;
+import api.m2.file.shared.config.properties.JwtConverterProperties;
+import api.m2.file.dto.identity.UserMe;
+import api.m2.file.shared.exception.PermissionDeniedException;
+import api.m2.file.shared.security.JwtAuthenticationConverter;
+import api.m2.file.shared.security.StompAuthChannelInterceptor;
+import api.m2.file.application.identity.UserService;
+import api.m2.file.application.identity.WorkspaceService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;

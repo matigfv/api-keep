@@ -1,14 +1,14 @@
 package api.m2.file.unit.service;
 
-import api.m2.file.clients.identity.IdentityClient;
-import api.m2.file.clients.identity.requests.SetDefaultWorkspaceRequest;
-import api.m2.file.clients.identity.response.UserMe;
-import api.m2.file.entity.UserSetting;
-import api.m2.file.enums.UserSettingKey;
-import api.m2.file.exceptions.EntityNotFoundException;
-import api.m2.file.repository.UserSettingRepository;
-import api.m2.file.service.UserService;
-import api.m2.file.service.settings.UserSettingService;
+import api.m2.file.infrastructure.identity.IdentityClient;
+import api.m2.file.dto.identity.SetDefaultWorkspaceRequest;
+import api.m2.file.dto.identity.UserMe;
+import api.m2.file.domain.settings.UserSetting;
+import api.m2.file.domain.settings.UserSettingKey;
+import api.m2.file.shared.exception.EntityNotFoundException;
+import api.m2.file.domain.settings.UserSettingRepository;
+import api.m2.file.application.identity.UserService;
+import api.m2.file.application.settings.UserSettingService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;

@@ -1,11 +1,11 @@
 package api.m2.file.unit.service;
 
-import api.m2.file.configuration.properties.StorageProperties;
-import api.m2.file.entity.FileEntity;
-import api.m2.file.exceptions.EntityNotFoundException;
-import api.m2.file.service.ocr.LiteParseReader;
-import api.m2.file.service.storage.StorageAdapter;
-import api.m2.file.service.thumbnail.ThumbnailService;
+import api.m2.file.shared.config.properties.StorageProperties;
+import api.m2.file.domain.files.FileEntity;
+import api.m2.file.shared.exception.EntityNotFoundException;
+import api.m2.file.infrastructure.files.ocr.LiteParseReader;
+import api.m2.file.domain.files.StorageAdapter;
+import api.m2.file.application.files.thumbnail.ThumbnailService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;

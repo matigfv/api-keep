@@ -1,23 +1,23 @@
 package api.m2.file.unit.service;
 
-import api.m2.file.service.thumbnail.ThumbnailService;
-import api.m2.file.clients.identity.response.UserMe;
-import api.m2.file.configuration.properties.StorageProperties;
-import api.m2.file.entity.FileEntity;
-import api.m2.file.enums.FileType;
-import api.m2.file.exceptions.BusinessException;
-import api.m2.file.exceptions.EntityAlreadyExistsException;
-import api.m2.file.mappers.FileDTOMapper;
-import api.m2.file.record.FileDTO;
-import api.m2.file.repository.UserFileShareRepository;
-import api.m2.file.repository.FileActivityRepository;
-import api.m2.file.mappers.FileActivityMapper;
-import api.m2.file.repository.FileRepository;
-import api.m2.file.service.FileActivityLogService;
-import api.m2.file.service.FileService;
-import api.m2.file.service.UserService;
-import api.m2.file.service.storage.LocalFsStorageAdapter;
-import api.m2.file.service.workspace.WorkspaceService;
+import api.m2.file.application.files.thumbnail.ThumbnailService;
+import api.m2.file.dto.identity.UserMe;
+import api.m2.file.shared.config.properties.StorageProperties;
+import api.m2.file.domain.files.FileEntity;
+import api.m2.file.domain.files.FileType;
+import api.m2.file.shared.exception.BusinessException;
+import api.m2.file.shared.exception.EntityAlreadyExistsException;
+import api.m2.file.application.files.FileDTOMapper;
+import api.m2.file.dto.files.FileDTO;
+import api.m2.file.domain.sharing.UserFileShareRepository;
+import api.m2.file.domain.files.FileActivityRepository;
+import api.m2.file.application.files.FileActivityMapper;
+import api.m2.file.domain.files.FileRepository;
+import api.m2.file.application.files.FileActivityLogService;
+import api.m2.file.application.files.FileService;
+import api.m2.file.application.identity.UserService;
+import api.m2.file.infrastructure.files.storage.LocalFsStorageAdapter;
+import api.m2.file.application.identity.WorkspaceService;
 import org.springframework.util.unit.DataSize;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -190,7 +190,7 @@ class UploadDedupTest {
 
         var saved = org.mockito.ArgumentCaptor.forClass(FileEntity.class);
         verify(fileRepository).save(saved.capture());
-        assertThat(saved.getValue().getOcrStatus()).isEqualTo(api.m2.file.enums.OcrStatus.PENDING);
-        verify(eventPublisher).publishEvent(new api.m2.file.events.PdfUploadedEvent(99L));
+        assertThat(saved.getValue().getOcrStatus()).isEqualTo(api.m2.file.domain.files.OcrStatus.PENDING);
+        verify(eventPublisher).publishEvent(new api.m2.file.event.files.PdfUploadedEvent(99L));
     }
 }

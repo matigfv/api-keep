@@ -1,7 +1,7 @@
 package api.m2.file.unit.security;
 
-import api.m2.file.configuration.properties.JwtConverterProperties;
-import api.m2.file.security.JwtAuthenticationConverter;
+import api.m2.file.shared.config.properties.JwtConverterProperties;
+import api.m2.file.shared.security.JwtAuthenticationConverter;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.oauth2.jwt.Jwt;

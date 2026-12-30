@@ -41,3 +41,4 @@ src/main/resources/files/**
 !src/main/resources/files/.gitkeep
 
 odd/
+.atl/

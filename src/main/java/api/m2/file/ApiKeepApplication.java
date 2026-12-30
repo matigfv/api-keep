@@ -1,11 +1,11 @@
 package api.m2.file;
 
-import api.m2.file.configuration.WebBindingRuntimeHints;
-import api.m2.file.configuration.properties.CorsProperties;
-import api.m2.file.configuration.properties.JwtConverterProperties;
-import api.m2.file.configuration.properties.JwtProperties;
-import api.m2.file.configuration.properties.OcrProperties;
-import api.m2.file.configuration.properties.StorageProperties;
+import api.m2.file.shared.config.WebBindingRuntimeHints;
+import api.m2.file.shared.config.properties.CorsProperties;
+import api.m2.file.shared.config.properties.JwtConverterProperties;
+import api.m2.file.shared.config.properties.JwtProperties;
+import api.m2.file.shared.config.properties.OcrProperties;
+import api.m2.file.shared.config.properties.StorageProperties;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
