@@ -2,6 +2,7 @@ package api.m2.file;
 
 import api.m2.file.configuration.WebBindingRuntimeHints;
 import api.m2.file.configuration.properties.CorsProperties;
+import api.m2.file.configuration.properties.JwtConverterProperties;
 import api.m2.file.configuration.properties.JwtProperties;
 import api.m2.file.configuration.properties.OcrProperties;
 import api.m2.file.configuration.properties.StorageProperties;
@@ -15,7 +16,7 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 @SpringBootApplication
 @EnableCaching
 @EnableScheduling
-@EnableConfigurationProperties({JwtProperties.class, StorageProperties.class, CorsProperties.class,
+@EnableConfigurationProperties({JwtProperties.class, JwtConverterProperties.class, StorageProperties.class, CorsProperties.class,
         OcrProperties.class})
 @ImportRuntimeHints(WebBindingRuntimeHints.class)
 

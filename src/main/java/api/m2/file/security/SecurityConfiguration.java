@@ -86,7 +86,7 @@ public class SecurityConfiguration {
     @Bean
     public JwtDecoder jwtDecoder() {
         return NimbusJwtDecoder
-                .withJwkSetUri(jwtProperties.issuerUri() + "/protocol/openid-connect/certs")
+                .withJwkSetUri(jwtProperties.jwkSetUri())
                 .jwsAlgorithm(SignatureAlgorithm.RS256)
                 .build();
     }

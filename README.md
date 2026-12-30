@@ -130,6 +130,8 @@ Full interactive documentation is available at `/swagger-ui.html` once the app i
 
 Keycloak OAuth2 with JWT (RS256). Include the token in the `Authorization` header as `Bearer <token>`.
 
+Keycloak is the default. Any OIDC provider that signs with RS256 works by setting `OIDC_ISSUER_URL`, `OIDC_JWKS_URL` and `OIDC_ROLES_CLAIM` (default `realm_access.roles`). Roles must be named `ROLE_ADMIN`, `ROLE_FAMILY` or `ROLE_GUEST`, and the token needs an `email` claim.
+
 ## Real-time events
 
 Connect to `/ws` (SockJS) and subscribe to, per workspace:

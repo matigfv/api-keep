@@ -1,5 +1,6 @@
 package api.m2.file.unit.security;
 
+import api.m2.file.configuration.properties.JwtConverterProperties;
 import api.m2.file.clients.identity.response.UserMe;
 import api.m2.file.exceptions.PermissionDeniedException;
 import api.m2.file.security.JwtAuthenticationConverter;
@@ -50,7 +51,7 @@ class StompAuthChannelInterceptorTest {
     @BeforeEach
     void setUp() {
         interceptor = new StompAuthChannelInterceptor(
-                jwtDecoder, new JwtAuthenticationConverter(), userService, workspaceService);
+                jwtDecoder, new JwtAuthenticationConverter(new JwtConverterProperties("email", "realm_access.roles")), userService, workspaceService);
     }
 
     private Jwt jwtFor(String email) {
