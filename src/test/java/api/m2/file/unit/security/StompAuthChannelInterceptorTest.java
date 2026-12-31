@@ -51,7 +51,11 @@ class StompAuthChannelInterceptorTest {
     @BeforeEach
     void setUp() {
         interceptor = new StompAuthChannelInterceptor(
-                jwtDecoder, new JwtAuthenticationConverter(new JwtConverterProperties("email", "realm_access.roles")), userService, workspaceService);
+                jwtDecoder,
+                new JwtAuthenticationConverter(new JwtConverterProperties("email", "realm_access.roles"),
+                        new api.m2.file.shared.security.OidcSettingsProvider(
+                new api.m2.file.shared.config.properties.JwtProperties("http://localhost:1", ""), new api.m2.file.shared.config.properties.JwtConverterProperties("email", "realm_access.roles"),
+                new api.m2.file.shared.config.properties.IdentityProperties("http://localhost:1", java.time.Duration.ofSeconds(1), java.time.Duration.ofSeconds(1)))), userService, workspaceService);
     }
 
     private Jwt jwtFor(String email) {

@@ -2,7 +2,6 @@ package api.m2.file.unit.security;
 
 import api.m2.file.shared.config.properties.CorsProperties;
 import api.m2.file.shared.config.properties.JwtConverterProperties;
-import api.m2.file.shared.config.properties.JwtProperties;
 import api.m2.file.shared.security.JwtAuthenticationConverter;
 import api.m2.file.shared.security.SecurityConfiguration;
 import jakarta.servlet.Filter;
@@ -46,7 +45,7 @@ class SecurityConfigurationTest {
     @ParameterizedTest
     @ValueSource(strings = {"/", "/index.html", "/config.js", "/logo.png", "/assets/app.js", "/apis/logo_identity.png",
             "/403", "/favorites", "/files/12", "/help", "/onboarding", "/recent", "/settings", "/shared-with-me",
-            "/shared/7", "/trash"})
+            "/shared/7", "/trash", "/v1/public/oidc"})
     void frontendFilesAndRoutesArePublic(String path) throws Exception {
         mvc.perform(get(path)).andExpect(status().isNotFound());
     }
@@ -61,8 +60,10 @@ class SecurityConfigurationTest {
     static class Mvc {
 
         @Bean
-        JwtProperties jwtProperties() {
-            return new JwtProperties("http://localhost:1", "http://localhost:1/certs");
+        org.springframework.security.oauth2.jwt.JwtDecoder jwtDecoder() {
+            return token -> {
+                throw new org.springframework.security.oauth2.jwt.BadJwtException("rejected");
+            };
         }
 
         @Bean
@@ -72,7 +73,9 @@ class SecurityConfigurationTest {
 
         @Bean
         JwtAuthenticationConverter jwtAuthenticationConverter() {
-            return new JwtAuthenticationConverter(new JwtConverterProperties("email", "roles"));
+            return new JwtAuthenticationConverter(new JwtConverterProperties("email", "roles"), new api.m2.file.shared.security.OidcSettingsProvider(
+                new api.m2.file.shared.config.properties.JwtProperties("http://localhost:1", ""), new api.m2.file.shared.config.properties.JwtConverterProperties("email", "roles"),
+                new api.m2.file.shared.config.properties.IdentityProperties("http://localhost:1", java.time.Duration.ofSeconds(1), java.time.Duration.ofSeconds(1))));
         }
     }
 }

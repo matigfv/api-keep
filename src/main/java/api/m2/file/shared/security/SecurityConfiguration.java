@@ -1,7 +1,6 @@
 package api.m2.file.shared.security;
 
 import api.m2.file.shared.config.properties.CorsProperties;
-import api.m2.file.shared.config.properties.JwtProperties;
 import lombok.AllArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -13,9 +12,6 @@ import org.springframework.security.config.annotation.web.configurers.AbstractHt
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.security.oauth2.jose.jws.SignatureAlgorithm;
-import org.springframework.security.oauth2.jwt.JwtDecoder;
-import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
@@ -30,7 +26,6 @@ import java.util.List;
 public class SecurityConfiguration {
 
     private final JwtAuthenticationConverter jwtAuthenticationConverter;
-    private final JwtProperties jwtProperties;
     private final CorsProperties corsProperties;
 
     @Bean
@@ -50,6 +45,7 @@ public class SecurityConfiguration {
                         .requestMatchers("/actuator/**").hasRole("ADMIN")
                         // the API key is checked in ConnectedService
                         .requestMatchers("/v1/connected/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/v1/public/**").permitAll()
                         .requestMatchers("/v1/onboarding/**").hasAnyRole("ADMIN", "FAMILY", "GUEST")
                         .requestMatchers("/v1/**").hasAnyRole("ADMIN", "FAMILY")
                         // the frontend files, when the image carries them
@@ -88,13 +84,5 @@ public class SecurityConfiguration {
     @Bean
     public PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();
-    }
-
-    @Bean
-    public JwtDecoder jwtDecoder() {
-        return NimbusJwtDecoder
-                .withJwkSetUri(jwtProperties.jwkSetUri())
-                .jwsAlgorithm(SignatureAlgorithm.RS256)
-                .build();
     }
 }

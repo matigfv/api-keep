@@ -108,13 +108,106 @@ docker run -p 8081:8081 \
 
 ### All-in-one image
 
-`mferrerovilas/keep` serves the API and the frontend on the same port. Mount your own settings over `/app/web/config.js` (see `web/config.js`):
+`mferrerovilas/keep` serves the API and the frontend on the same port. Images are published for `linux/arm64` only.
 
-```bash
-docker run -v ./config.js:/app/web/config.js:ro -p 8080:8081 mferrerovilas/keep
+You also need an OIDC provider, Keycloak by default. In your realm:
+
+- a public client `fe-keep` with PKCE, with `http://localhost:8080/*` as redirect URI and `http://localhost:8080` as web origin
+- the roles `ROLE_ADMIN`, `ROLE_FAMILY` and `ROLE_GUEST`, assigned to your users
+- an `email` claim in the access token
+
+Create `compose.yml` and change the password:
+
+```yaml
+x-backend: &backend
+  DB_USERNAME: root
+  DB_PASSWORD: change-me
+  RABBIT_URL: rabbitmq
+  RABBIT_USERNAME: keep
+  RABBIT_PASSWORD: change-me
+  REDIS_URL: redis
+  CORS_ALLOWED_ORIGINS: http://localhost:8080
+
+services:
+  keep:
+    image: mferrerovilas/keep:latest
+    ports:
+      - "8080:8081"
+    environment:
+      <<: *backend
+      DB_URL: jdbc:mysql://mysql:3306/files?createDatabaseIfNotExist=true
+      IDENTITY_API_URL: http://identity:8081
+    volumes:
+      - files:/mnt/storage
+    depends_on:
+      mysql: { condition: service_healthy }
+      storage-init: { condition: service_completed_successfully }
+    restart: unless-stopped
+
+  identity:
+    image: mferrerovilas/api-identity:latest
+    ports:
+      - "127.0.0.1:8082:8081"
+    environment:
+      <<: *backend
+      DB_URL: jdbc:mysql://mysql:3306/identity?createDatabaseIfNotExist=true
+    depends_on:
+      mysql: { condition: service_healthy }
+    restart: unless-stopped
+
+  storage-init:
+    image: busybox
+    command: chown -R 65532:65532 /mnt/storage
+    volumes:
+      - files:/mnt/storage
+
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: change-me
+    volumes:
+      - mysql:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-pchange-me"]
+      interval: 5s
+      retries: 30
+    restart: unless-stopped
+
+  rabbitmq:
+    image: rabbitmq:4
+    environment:
+      RABBITMQ_DEFAULT_USER: keep
+      RABBITMQ_DEFAULT_PASS: change-me
+    restart: unless-stopped
+
+  redis:
+    image: valkey/valkey:8-alpine
+    restart: unless-stopped
+
+volumes:
+  files:
+  mysql:
 ```
 
-It still needs the same environment variables, database and services as the API image. It is built from the latest frontend image; run the CI workflow again to pick up a newer frontend.
+Start it with `docker compose up -d`. On the first start, `docker compose logs identity` shows `Setup token: ...`. Save your provider once with that token:
+
+```bash
+curl -X POST http://localhost:8082/v1/setup -H 'Content-Type: application/json' -d '{
+  "token": "<setup token>",
+  "settings": {
+    "issuerUrl": "https://keycloak.example.com/realms/your-realm",
+    "clients": { "keep": "fe-keep" }
+  }
+}'
+```
+
+Keep and its frontend read that configuration from identity. Setting `KC_URL_REALM` or `OIDC_ISSUER_URL` on the backends, or mounting your own `/app/web/config.js`, still overrides it.
+
+```bash
+docker compose up -d
+```
+
+Then open <http://localhost:8080>. The image is built from the latest frontend image; run the CI workflow again to pick up a newer frontend.
 
 ## API Overview
 

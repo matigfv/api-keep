@@ -41,7 +41,9 @@ class JwtAuthenticationConverterTest {
     }
 
     private static JwtAuthenticationConverter converter(String rolesClaim) {
-        return new JwtAuthenticationConverter(new JwtConverterProperties("email", rolesClaim));
+        return new JwtAuthenticationConverter(new JwtConverterProperties("email", rolesClaim), new api.m2.file.shared.security.OidcSettingsProvider(
+                new api.m2.file.shared.config.properties.JwtProperties("http://localhost:1", ""), new api.m2.file.shared.config.properties.JwtConverterProperties("email", rolesClaim),
+                new api.m2.file.shared.config.properties.IdentityProperties("http://localhost:1", java.time.Duration.ofSeconds(1), java.time.Duration.ofSeconds(1))));
     }
 
     private List<String> roles(Jwt jwt) {

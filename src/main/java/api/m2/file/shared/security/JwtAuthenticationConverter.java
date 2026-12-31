@@ -29,6 +29,7 @@ public class JwtAuthenticationConverter implements Converter<@NonNull Jwt, @NonN
             new JwtGrantedAuthoritiesConverter();
 
     private final JwtConverterProperties properties;
+    private final OidcSettingsProvider oidc;
 
     private static final String ROLE_PREFIX = "ROLE_";
 
@@ -61,8 +62,9 @@ public class JwtAuthenticationConverter implements Converter<@NonNull Jwt, @NonN
     }
 
     private Collection<? extends GrantedAuthority> extractResourceRoles(Jwt jwt) {
-        if (!(claimAt(jwt, properties.rolesClaim()) instanceof Collection<?> roles)) {
-            log.debug("El claim '{}' no está presente o no es una lista. No se extraerán roles.", properties.rolesClaim());
+        var rolesClaim = oidc.tokenSettings().rolesClaim();
+        if (!(claimAt(jwt, rolesClaim) instanceof Collection<?> roles)) {
+            log.debug("El claim '{}' no está presente o no es una lista. No se extraerán roles.", rolesClaim);
             return Collections.emptyList();
         }
 
