@@ -18,18 +18,16 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 @RegisterReflectionForBinding(ServiceHeartbeat.class)
 public class ServiceHeartbeatPublisher {
-    private static final String SERVICE_NAME = "keep";
-
     private final RabbitTemplate rabbitTemplate;
     private final HealthEndpoint healthEndpoint;
     private final BuildProperties buildProperties;
 
-    @Scheduled(initialDelay = 5_000, fixedDelay = 60_000)
+    @Scheduled(initialDelay = 5_000, fixedDelay = 15_000)
     public void publish() {
         try {
             rabbitTemplate.convertAndSend(RabbitConfig.IDENTITY_TOPIC_EXCHANGE, RabbitConfig.ROUTING_KEY_HEARTBEAT,
                     ServiceHeartbeat.builder()
-                            .name(SERVICE_NAME)
+                            .name(buildProperties.getName())
                             .version(buildProperties.getVersion())
                             .healthy(Status.UP.equals(healthEndpoint.health().getStatus()))
                             .build());
