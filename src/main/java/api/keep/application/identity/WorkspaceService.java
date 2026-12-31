@@ -1,0 +1,93 @@
+package api.keep.application.identity;
+
+import org.apache.commons.lang3.StringUtils;
+import api.keep.application.identity.port.IdentityClient;
+import api.keep.dto.identity.AcceptRejectInvitationDTO;
+import api.keep.dto.identity.AddWorkspaceRecord;
+import api.keep.dto.identity.WorkspaceSendInvitationDTO;
+import api.keep.dto.identity.WorkspaceInvitationDTO;
+import api.keep.dto.identity.WorkspaceSentInvitationDTO;
+import api.keep.dto.identity.WorkspaceMemberDTO;
+import api.keep.shared.config.CacheConfiguration;
+import api.keep.domain.settings.UserSettingKey;
+import api.keep.shared.exception.BusinessException;
+import api.keep.application.settings.UserSettingService;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.cache.annotation.Cacheable;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
+
+@Service
+@RequiredArgsConstructor
+@Slf4j
+public class WorkspaceService {
+    private final IdentityClient identityClient;
+    private final UserService userService;
+    private final UserSettingService userSettingService;
+
+    public List<WorkspaceMemberDTO> getWorkspaces() {
+        return identityClient.getWorkspaces();
+    }
+
+    @Cacheable(cacheNames = CacheConfiguration.USER_CACHE, key = "'membership:' + #workspaceId + ':' + #userId")
+    public void verifyUserIsMemberOfWorkspace(Long workspaceId, Long userId) {
+        identityClient.verifyMembership(workspaceId, userId);
+    }
+
+    @Transactional
+    public void createWorkspace(AddWorkspaceRecord addWorkspaceRecord) {
+        if (StringUtils.isBlank(addWorkspaceRecord.description())) {
+            throw new BusinessException("La descripción del workspace no puede estar vacía");
+        }
+        identityClient.createWorkspaces(List.of(addWorkspaceRecord));
+    }
+
+    @Transactional
+    public void leaveWorkspace(Long workspaceId) {
+        Long userId = userService.getMe().id();
+
+        identityClient.leaveWorkspace(workspaceId);
+        userService.evictMe();
+
+        userSettingService.getDefaultWorkspaceId(userId)
+                .filter(workspaceId::equals)
+                .ifPresent(id -> userSettingService.deleteByKey(UserSettingKey.DEFAULT_WORKSPACE));
+
+        log.info("Workspace {} abandonado por el usuario {}", workspaceId, userId);
+    }
+
+    @Transactional
+    public void removeMember(Long workspaceId, Long targetUserId) {
+        identityClient.removeMember(workspaceId, targetUserId);
+
+        userSettingService.getDefaultWorkspaceId(targetUserId)
+                .filter(workspaceId::equals)
+                .ifPresent(id -> userSettingService.deleteByKeyForUser(targetUserId, UserSettingKey.DEFAULT_WORKSPACE));
+
+        log.info("Miembro {} eliminado del workspace {}", targetUserId, workspaceId);
+    }
+
+    public List<WorkspaceInvitationDTO> getMyInvitations() {
+        return identityClient.getInvitations();
+    }
+
+    public void sendInvitation(Long workspaceId, @Valid WorkspaceSendInvitationDTO body) {
+        identityClient.sendInvitation(workspaceId, body);
+    }
+
+    public void acceptRejectInvitation(@Valid AcceptRejectInvitationDTO body) {
+        identityClient.acceptRejectInvitation(body);
+    }
+
+    public List<WorkspaceSentInvitationDTO> getSentInvitations() {
+        return identityClient.getSentInvitations();
+    }
+
+    public void cancelInvitation(Long invitationId) {
+        identityClient.cancelInvitation(invitationId);
+    }
+}

@@ -247,7 +247,7 @@ Each message is `{ eventType, message }`, where `message` is the affected file's
 
 ## Architecture
 
-Layer-first hexagonal layout under `api.m2.file`, with features inside each layer:
+Layer-first hexagonal layout under `api.keep`, with features inside each layer:
 
 ```
 api/             REST controllers
