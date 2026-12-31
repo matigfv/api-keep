@@ -78,7 +78,11 @@ class FileActivityLoggingTest {
 
     @BeforeEach
     void setUp() {
-        StorageProperties storageProperties = new StorageProperties(tempDir.toString(), DataSize.ofMegabytes(50), DataSize.ofGigabytes(5));
+        StorageProperties storageProperties = StorageProperties.builder()
+                .basePath(tempDir.toString())
+                .maxFileSize(DataSize.ofMegabytes(50))
+                .workspaceQuota(DataSize.ofGigabytes(5))
+                .build();
         fileService = new FileServices(
                 fileRepository,
                 userFileShareRepository,
@@ -92,7 +96,14 @@ class FileActivityLoggingTest {
                 fileActivityMapper,
                 fileActivityLogService,
                 mock(ThumbnailService.class));
-        when(userService.getMe()).thenReturn(new UserMe(1L, "user@example.com", "Nombre", "Apellido", "PERSONAL", null));
+        when(userService.getMe()).thenReturn(UserMe.builder()
+                .id(1L)
+                .email("user@example.com")
+                .givenName("Nombre")
+                .familyName("Apellido")
+                .userType("PERSONAL")
+                .metadata(null)
+                .build());
         doNothing().when(workspaceService).verifyUserIsMemberOfWorkspace(anyLong(), anyLong());
     }
 

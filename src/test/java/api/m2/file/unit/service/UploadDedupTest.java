@@ -73,7 +73,11 @@ class UploadDedupTest {
 
     @BeforeEach
     void setUp() {
-        StorageProperties storageProperties = new StorageProperties(tempDir.toString(), DataSize.ofMegabytes(50), DataSize.ofGigabytes(5));
+        StorageProperties storageProperties = StorageProperties.builder()
+                .basePath(tempDir.toString())
+                .maxFileSize(DataSize.ofMegabytes(50))
+                .workspaceQuota(DataSize.ofGigabytes(5))
+                .build();
         fileService = new FileServices(
                 fileRepository,
                 userFileShareRepository,
@@ -87,7 +91,14 @@ class UploadDedupTest {
                 fileActivityMapper,
                 fileActivityLogService,
                 mock(ThumbnailService.class));
-        when(userService.getMe()).thenReturn(new UserMe(1L, "user@example.com", "Nombre", "Apellido", "PERSONAL", null));
+        when(userService.getMe()).thenReturn(UserMe.builder()
+                .id(1L)
+                .email("user@example.com")
+                .givenName("Nombre")
+                .familyName("Apellido")
+                .userType("PERSONAL")
+                .metadata(null)
+                .build());
         doNothing().when(workspaceService).verifyUserIsMemberOfWorkspace(anyLong(), anyLong());
 
         FileEntity root = FileEntity.builder().id(2L).workspaceId(5L).name("Home").type(FileType.FOLDER)
@@ -191,6 +202,8 @@ class UploadDedupTest {
         var saved = org.mockito.ArgumentCaptor.forClass(FileEntity.class);
         verify(fileRepository).save(saved.capture());
         assertThat(saved.getValue().getOcrStatus()).isEqualTo(api.m2.file.domain.files.OcrStatus.PENDING);
-        verify(eventPublisher).publishEvent(new api.m2.file.event.files.PdfUploadedEvent(99L));
+        verify(eventPublisher).publishEvent(api.m2.file.event.files.PdfUploadedEvent.builder()
+                .fileId(99L)
+                .build());
     }
 }

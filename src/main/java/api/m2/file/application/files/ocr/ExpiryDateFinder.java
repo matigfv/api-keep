@@ -1,10 +1,10 @@
 package api.m2.file.application.files.ocr;
 
+import org.apache.commons.lang3.StringUtils;
 import java.time.DateTimeException;
 import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Locale;
 import java.util.Optional;
 import java.util.regex.MatchResult;
 import java.util.regex.Pattern;
@@ -34,7 +34,7 @@ public final class ExpiryDateFinder {
             return Optional.empty();
         }
         return KEYWORD.matcher(text).results()
-                .map(keyword -> text.substring(keyword.start(), Math.min(text.length(), keyword.start() + WINDOW)))
+                .map(keyword -> StringUtils.substring(text, keyword.start(), keyword.start() + WINDOW))
                 .flatMap(ExpiryDateFinder::datesIn)
                 .max(Comparator.naturalOrder());
     }
@@ -68,7 +68,7 @@ public final class ExpiryDateFinder {
     }
 
     private static int monthOf(String name) {
-        String month = name.toLowerCase(Locale.ROOT)
+        String month = StringUtils.toRootLowerCase(name)
                 .replace("ene", "jan").replace("abr", "apr").replace("ago", "aug")
                 .replace("set", "sep").replace("dic", "dec");
         return MONTHS.indexOf(month) + 1;

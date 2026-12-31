@@ -39,7 +39,11 @@ class ThumbnailServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new ThumbnailService(new StorageProperties(base.toString(), null, null), storageAdapter, reader);
+        service = new ThumbnailService(StorageProperties.builder()
+                .basePath(base.toString())
+                .maxFileSize(null)
+                .workspaceQuota(null)
+                .build(), storageAdapter, reader);
     }
 
     @Test

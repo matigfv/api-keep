@@ -21,6 +21,9 @@ public class UserSharePublishServiceWebSocket {
     public void onUserFileShareEvent(UserFileShareEvent event) {
         String topic = WebSocketTopics.userSharesNew(event.sharedWithEmail());
         log.debug("Publicando evento {} de share de usuario en {}", event.eventType(), topic);
-        messagingTemplate.convertAndSend(topic, new EventWrapper<>(event.eventType(), event));
+        messagingTemplate.convertAndSend(topic, EventWrapper.builder()
+                .eventType(event.eventType())
+                .message(event)
+                .build());
     }
 }

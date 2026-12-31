@@ -31,7 +31,14 @@ class UserServiceTest {
 
     @Test
     void getMe_delegatesToIdentityClient() {
-        var me = new UserMe(1L, "a@test.com", "A", "A", "PERSONAL", null);
+        var me = UserMe.builder()
+                .id(1L)
+                .email("a@test.com")
+                .givenName("A")
+                .familyName("A")
+                .userType("PERSONAL")
+                .metadata(null)
+                .build();
         when(identityClient.getMe()).thenReturn(me);
 
         var result = userService.getMe();
@@ -41,7 +48,10 @@ class UserServiceTest {
 
     @Test
     void lookupUserByEmail_returnsWhatIdentityClientReturns() {
-        var lookup = new UserLookupResponse(1L, "a@test.com");
+        var lookup = UserLookupResponse.builder()
+                .id(1L)
+                .email("a@test.com")
+                .build();
         when(identityClient.lookupUser("a@test.com")).thenReturn(lookup);
 
         var result = userService.lookupUserByEmail("a@test.com");

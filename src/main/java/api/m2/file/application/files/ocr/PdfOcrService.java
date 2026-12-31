@@ -58,7 +58,9 @@ public class PdfOcrService {
         fileRepository.markUnprocessedPdfsAsPending();
         List<Long> ids = fileRepository.findIdsByOcrStatus(OcrStatus.PENDING);
         ids.forEach(this::submit);
-        return new OcrReprocessResponse(ids.size());
+        return OcrReprocessResponse.builder()
+                .queued(ids.size())
+                .build();
     }
 
     public void submit(Long fileId) {

@@ -57,9 +57,16 @@ public class ShareExpiryService {
                 continue;
             }
             if (file != null) {
-                eventPublisher.publishEvent(new UserFileShareEvent(
-                        share.getId(), file.getId(), file.getName(), share.getSharedWithEmail(), null,
-                        share.getPermission(), share.getExpiresAt(), EventType.USER_FILE_SHARE_EXPIRING));
+                eventPublisher.publishEvent(UserFileShareEvent.builder()
+                        .shareId(share.getId())
+                        .fileId(file.getId())
+                        .fileName(file.getName())
+                        .sharedWithEmail(share.getSharedWithEmail())
+                        .sharedByEmail(null)
+                        .permission(share.getPermission())
+                        .expiresAt(share.getExpiresAt())
+                        .eventType(EventType.USER_FILE_SHARE_EXPIRING)
+                        .build());
             }
             share.setExpiryReminderSentAt(now);
             handled.add(share);

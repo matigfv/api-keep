@@ -30,10 +30,16 @@ public class UserSettingService {
         UserMe me = userService.getMe();
         if (key == UserSettingKey.DEFAULT_WORKSPACE && me.metadata() != null
                 && me.metadata().defaultWorkspaceId() != null) {
-            return new UserSettingResponse(key, me.metadata().defaultWorkspaceId());
+            return UserSettingResponse.builder()
+                    .key(key)
+                    .value(me.metadata().defaultWorkspaceId())
+                    .build();
         }
         UserSettingResponse local = userSettingRepository.findByUserIdAndSettingKey(me.id(), key)
-                .map(s -> new UserSettingResponse(s.getSettingKey(), s.getSettingValue()))
+                .map(s -> UserSettingResponse.builder()
+                        .key(s.getSettingKey())
+                        .value(s.getSettingValue())
+                        .build())
                 .orElseThrow(() -> new EntityNotFoundException(
                         "No se encontró un default configurado para: " + key.name()));
         if (key == UserSettingKey.DEFAULT_WORKSPACE) {
@@ -44,7 +50,9 @@ public class UserSettingService {
 
     public void pushDefaultToIdentity(Long workspaceId) {
         try {
-            identityClient.setDefaultWorkspace(new SetDefaultWorkspaceRequest(workspaceId));
+            identityClient.setDefaultWorkspace(SetDefaultWorkspaceRequest.builder()
+                    .workspaceId(workspaceId)
+                    .build());
             userService.evictMe();
         } catch (RuntimeException e) {
             log.warn("No se pudo migrar el workspace default {} a api-identity: {}", workspaceId, e.getMessage());
@@ -55,7 +63,9 @@ public class UserSettingService {
     public UserSettingResponse upsert(UserSettingKey key, Long value) {
         Long userId = userService.getMe().id();
         if (key == UserSettingKey.DEFAULT_WORKSPACE) {
-            identityClient.setDefaultWorkspace(new SetDefaultWorkspaceRequest(value));
+            identityClient.setDefaultWorkspace(SetDefaultWorkspaceRequest.builder()
+                    .workspaceId(value)
+                    .build());
             userService.evictMe();
         }
         UserSetting setting = userSettingRepository.findByUserIdAndSettingKey(userId, key)
@@ -65,7 +75,10 @@ public class UserSettingService {
                         .build());
         setting.setSettingValue(value);
         UserSetting saved = userSettingRepository.saveAndFlush(setting);
-        return new UserSettingResponse(saved.getSettingKey(), saved.getSettingValue());
+        return UserSettingResponse.builder()
+                .key(saved.getSettingKey())
+                .value(saved.getSettingValue())
+                .build();
     }
 
     @Transactional

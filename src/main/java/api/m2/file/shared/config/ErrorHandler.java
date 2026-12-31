@@ -41,11 +41,11 @@ public class ErrorHandler extends ResponseEntityExceptionHandler {
                 .map(error -> error.getField() + ": " + error.getDefaultMessage())
                 .collect(Collectors.joining("; "));
 
-        var errorResponse = new ErrorResponse(
-                String.valueOf(HttpStatus.BAD_REQUEST.value()),
-                "One or more fields are invalid",
-                details
-        );
+        var errorResponse = ErrorResponse.builder()
+                .statusCode(String.valueOf(HttpStatus.BAD_REQUEST.value()))
+                .title("One or more fields are invalid")
+                .detail(details)
+                .build();
 
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                 .contentType(MediaType.APPLICATION_PROBLEM_JSON)
@@ -56,14 +56,14 @@ public class ErrorHandler extends ResponseEntityExceptionHandler {
     public ResponseEntity<api.m2.file.shared.exception.ErrorResponse> handleApiException(MethodArgumentTypeMismatchException ex) {
         log.error("MethodArgumentTypeMismatchException", ex);
 
-        var errorResponse = new ErrorResponse(
-                String.valueOf(HttpStatus.BAD_REQUEST.value()),
-                "Parameter type mismatch",
-                String.format("The value '%s' mismatch the type '%s' of parameter '%s'",
+        var errorResponse = ErrorResponse.builder()
+                .statusCode(String.valueOf(HttpStatus.BAD_REQUEST.value()))
+                .title("Parameter type mismatch")
+                .detail(String.format("The value '%s' mismatch the type '%s' of parameter '%s'",
                         ex.getValue(),
                         ex.getParameter().getParameterType(),
-                        ex.getParameter().getParameterName())
-        );
+                        ex.getParameter().getParameterName()))
+                .build();
 
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                 .contentType(MediaType.APPLICATION_PROBLEM_JSON)
@@ -74,11 +74,11 @@ public class ErrorHandler extends ResponseEntityExceptionHandler {
     public ResponseEntity<ErrorResponse> handleNoSuchElementException(NoSuchElementException ex) {
         log.info("The requested resource was not found", ex);
 
-        var errorResponse = new ErrorResponse(
-                String.valueOf(HttpStatus.NOT_FOUND.value()),
-                "Resource not found",
-                "The requested resource was not found"
-        );
+        var errorResponse = ErrorResponse.builder()
+                .statusCode(String.valueOf(HttpStatus.NOT_FOUND.value()))
+                .title("Resource not found")
+                .detail("The requested resource was not found")
+                .build();
 
         return ResponseEntity.status(HttpStatus.NOT_FOUND)
                 .contentType(MediaType.APPLICATION_PROBLEM_JSON)
@@ -89,11 +89,11 @@ public class ErrorHandler extends ResponseEntityExceptionHandler {
     public ResponseEntity<ErrorResponse> handlePermissionDeniedException(PermissionDeniedException ex) {
         log.info("No tiene permisos para realizar la tarea", ex);
 
-        var errorResponse = new ErrorResponse(
-                String.valueOf(HttpStatus.FORBIDDEN.value()),
-                "Permisos Insuficiente",
-                ex.getMessage()
-        );
+        var errorResponse = ErrorResponse.builder()
+                .statusCode(String.valueOf(HttpStatus.FORBIDDEN.value()))
+                .title("Permisos Insuficiente")
+                .detail(ex.getMessage())
+                .build();
 
         return ResponseEntity.status(HttpStatus.FORBIDDEN)
                 .contentType(MediaType.APPLICATION_PROBLEM_JSON)
@@ -104,11 +104,11 @@ public class ErrorHandler extends ResponseEntityExceptionHandler {
     public ResponseEntity<ErrorResponse> handleBusinessException(BusinessException ex) {
         log.warn("Business rule violation: {}", ex.getMessage());
 
-        var errorResponse = new ErrorResponse(
-                String.valueOf(HttpStatus.BAD_REQUEST.value()),
-                "Bad Request",
-                ex.getMessage()
-        );
+        var errorResponse = ErrorResponse.builder()
+                .statusCode(String.valueOf(HttpStatus.BAD_REQUEST.value()))
+                .title("Bad Request")
+                .detail(ex.getMessage())
+                .build();
 
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                 .contentType(MediaType.APPLICATION_PROBLEM_JSON)
@@ -119,11 +119,11 @@ public class ErrorHandler extends ResponseEntityExceptionHandler {
     public ResponseEntity<ErrorResponse> handleServiceException(ServiceException ex) {
         log.error("Internal service error: {}", ex.getMessage(), ex);
 
-        var errorResponse = new ErrorResponse(
-                String.valueOf(HttpStatus.INTERNAL_SERVER_ERROR.value()),
-                "Internal Server Error",
-                "An internal error occurred"
-        );
+        var errorResponse = ErrorResponse.builder()
+                .statusCode(String.valueOf(HttpStatus.INTERNAL_SERVER_ERROR.value()))
+                .title("Internal Server Error")
+                .detail("An internal error occurred")
+                .build();
 
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                 .contentType(MediaType.APPLICATION_PROBLEM_JSON)
@@ -134,11 +134,11 @@ public class ErrorHandler extends ResponseEntityExceptionHandler {
     public ResponseEntity<ErrorResponse> handleIllegalArgumentException(IllegalArgumentException ex) {
         log.warn("Illegal argument: {}", ex.getMessage());
 
-        var errorResponse = new ErrorResponse(
-                String.valueOf(HttpStatus.BAD_REQUEST.value()),
-                "Bad Request",
-                ex.getMessage()
-        );
+        var errorResponse = ErrorResponse.builder()
+                .statusCode(String.valueOf(HttpStatus.BAD_REQUEST.value()))
+                .title("Bad Request")
+                .detail(ex.getMessage())
+                .build();
 
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                 .contentType(MediaType.APPLICATION_PROBLEM_JSON)
@@ -149,11 +149,11 @@ public class ErrorHandler extends ResponseEntityExceptionHandler {
     protected ResponseEntity<Object> handleExceptionInternal(Exception ex, Object body,
                                                              HttpHeaders headers,
                                                              HttpStatusCode statusCode, WebRequest request) {
-        var errorResponse = new ErrorResponse(
-                String.valueOf(statusCode.value()),
-                "Generic exception handling",
-                ex.getLocalizedMessage()
-        );
+        var errorResponse = ErrorResponse.builder()
+                .statusCode(String.valueOf(statusCode.value()))
+                .title("Generic exception handling")
+                .detail(ex.getLocalizedMessage())
+                .build();
 
         return ResponseEntity.status(statusCode)
                 .contentType(MediaType.APPLICATION_PROBLEM_JSON)
@@ -164,11 +164,11 @@ public class ErrorHandler extends ResponseEntityExceptionHandler {
     public ResponseEntity<ErrorResponse> handleAllExceptions(Exception ex) {
         log.error(ex.getMessage(), ex);
 
-        var errorResponse = new ErrorResponse(
-                HttpStatus.INTERNAL_SERVER_ERROR.name(),
-                "Unexpected Error",
-                "Check logs for more details"
-        );
+        var errorResponse = ErrorResponse.builder()
+                .statusCode(HttpStatus.INTERNAL_SERVER_ERROR.name())
+                .title("Unexpected Error")
+                .detail("Check logs for more details")
+                .build();
 
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                 .contentType(MediaType.APPLICATION_PROBLEM_JSON)
@@ -179,11 +179,11 @@ public class ErrorHandler extends ResponseEntityExceptionHandler {
     public ResponseEntity<ErrorResponse> handleEntityExistsException(EntityExistsException ex) {
         log.error("Entidad already in data base", ex);
 
-        var errorResponse = new ErrorResponse(
-                String.valueOf(HttpStatus.BAD_REQUEST.value()),
-                "BAD_REQUEST",
-                ex.getMessage()
-        );
+        var errorResponse = ErrorResponse.builder()
+                .statusCode(String.valueOf(HttpStatus.BAD_REQUEST.value()))
+                .title("BAD_REQUEST")
+                .detail(ex.getMessage())
+                .build();
 
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                 .contentType(MediaType.APPLICATION_PROBLEM_JSON)
@@ -194,11 +194,11 @@ public class ErrorHandler extends ResponseEntityExceptionHandler {
     public ResponseEntity<ErrorResponse> handleEntityNotFoundException(EntityNotFoundException ex) {
         log.warn("Entidad no encontrada: {}", ex.getMessage());
 
-        var errorResponse = new ErrorResponse(
-                String.valueOf(HttpStatus.NOT_FOUND.value()),
-                "NOT_FOUND",
-                ex.getMessage()
-        );
+        var errorResponse = ErrorResponse.builder()
+                .statusCode(String.valueOf(HttpStatus.NOT_FOUND.value()))
+                .title("NOT_FOUND")
+                .detail(ex.getMessage())
+                .build();
 
         return ResponseEntity.status(HttpStatus.NOT_FOUND)
                 .contentType(MediaType.APPLICATION_PROBLEM_JSON)
@@ -209,11 +209,11 @@ public class ErrorHandler extends ResponseEntityExceptionHandler {
     public ResponseEntity<ErrorResponse> handleEntityAlreadyExistsException(EntityAlreadyExistsException ex) {
         log.warn("Entidad ya existe: {}", ex.getMessage());
 
-        var errorResponse = new ErrorResponse(
-                String.valueOf(HttpStatus.CONFLICT.value()),
-                "CONFLICT",
-                ex.getMessage()
-        );
+        var errorResponse = ErrorResponse.builder()
+                .statusCode(String.valueOf(HttpStatus.CONFLICT.value()))
+                .title("CONFLICT")
+                .detail(ex.getMessage())
+                .build();
 
         return ResponseEntity.status(HttpStatus.CONFLICT)
                 .contentType(MediaType.APPLICATION_PROBLEM_JSON)
@@ -224,11 +224,11 @@ public class ErrorHandler extends ResponseEntityExceptionHandler {
     public ResponseEntity<ErrorResponse> handleAccessDeniedException(AccessDeniedException ex) {
         log.info("Access denied", ex);
 
-        var errorResponse = new ErrorResponse(
-                String.valueOf(HttpStatus.FORBIDDEN.value()),
-                "Permisos Insuficiente",
-                ex.getMessage() != null ? ex.getMessage() : "No tenés permisos para realizar esta acción"
-        );
+        var errorResponse = ErrorResponse.builder()
+                .statusCode(String.valueOf(HttpStatus.FORBIDDEN.value()))
+                .title("Permisos Insuficiente")
+                .detail(ex.getMessage() != null ? ex.getMessage() : "No tenés permisos para realizar esta acción")
+                .build();
 
         return ResponseEntity.status(HttpStatus.FORBIDDEN)
                 .contentType(MediaType.APPLICATION_PROBLEM_JSON)
@@ -239,11 +239,11 @@ public class ErrorHandler extends ResponseEntityExceptionHandler {
     public ResponseEntity<ErrorResponse> handleAuthenticationException(AuthenticationException ex) {
         log.info("Unauthorized access attempt", ex);
 
-        var errorResponse = new ErrorResponse(
-                String.valueOf(HttpStatus.UNAUTHORIZED.value()),
-                "Unauthorized",
-                ex.getMessage() != null ? ex.getMessage() : "Authentication required"
-        );
+        var errorResponse = ErrorResponse.builder()
+                .statusCode(String.valueOf(HttpStatus.UNAUTHORIZED.value()))
+                .title("Unauthorized")
+                .detail(ex.getMessage() != null ? ex.getMessage() : "Authentication required")
+                .build();
 
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                 .contentType(MediaType.APPLICATION_PROBLEM_JSON)
@@ -254,11 +254,11 @@ public class ErrorHandler extends ResponseEntityExceptionHandler {
     public ResponseEntity<ErrorResponse> handleDataIntegrityViolation(DataIntegrityViolationException ex) {
         log.warn("Data integrity violation: {}", ex.getMostSpecificCause().getMessage());
 
-        var errorResponse = new ErrorResponse(
-                String.valueOf(HttpStatus.CONFLICT.value()),
-                "Conflict",
-                "La operación viola restricciones de integridad de datos"
-        );
+        var errorResponse = ErrorResponse.builder()
+                .statusCode(String.valueOf(HttpStatus.CONFLICT.value()))
+                .title("Conflict")
+                .detail("La operación viola restricciones de integridad de datos")
+                .build();
 
         return ResponseEntity.status(HttpStatus.CONFLICT)
                 .contentType(MediaType.APPLICATION_PROBLEM_JSON)

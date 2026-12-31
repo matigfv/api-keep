@@ -1,5 +1,6 @@
 package api.m2.file.application.identity;
 
+import org.apache.commons.lang3.StringUtils;
 import api.m2.file.application.identity.port.IdentityClient;
 import api.m2.file.dto.identity.AcceptRejectInvitationDTO;
 import api.m2.file.dto.identity.AddWorkspaceRecord;
@@ -39,7 +40,7 @@ public class WorkspaceService {
 
     @Transactional
     public void createWorkspace(AddWorkspaceRecord addWorkspaceRecord) {
-        if (addWorkspaceRecord.description() == null || addWorkspaceRecord.description().isBlank()) {
+        if (StringUtils.isBlank(addWorkspaceRecord.description())) {
             throw new BusinessException("La descripción del workspace no puede estar vacía");
         }
         identityClient.createWorkspaces(List.of(addWorkspaceRecord));

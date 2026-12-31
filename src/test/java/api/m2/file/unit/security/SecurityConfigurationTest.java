@@ -1,5 +1,6 @@
 package api.m2.file.unit.security;
 
+import api.m2.file.dto.identity.TokenSettings;
 import api.m2.file.shared.config.properties.CorsProperties;
 import api.m2.file.shared.config.properties.JwtConverterProperties;
 import api.m2.file.shared.security.JwtAuthenticationConverter;
@@ -68,14 +69,27 @@ class SecurityConfigurationTest {
 
         @Bean
         CorsProperties corsProperties() {
-            return new CorsProperties(List.of("http://localhost:5173"));
+            return CorsProperties.builder()
+                    .allowedOrigins(List.of("http://localhost:5173"))
+                    .build();
         }
 
         @Bean
         JwtAuthenticationConverter jwtAuthenticationConverter() {
-            return new JwtAuthenticationConverter(new JwtConverterProperties("email", "roles"), new api.m2.file.shared.security.OidcSettingsProvider(
-                new api.m2.file.shared.config.properties.JwtProperties("http://localhost:1", ""), new api.m2.file.shared.config.properties.JwtConverterProperties("email", "roles"),
-                new api.m2.file.shared.config.properties.IdentityProperties("http://localhost:1", java.time.Duration.ofSeconds(1), java.time.Duration.ofSeconds(1))));
+            return new JwtAuthenticationConverter(JwtConverterProperties.builder()
+                    .principleAttribute("email")
+                    .build(), provider("roles"));
         }
+    }
+
+    private static api.m2.file.shared.security.OidcSettingsProvider provider(String rolesClaim) {
+        var provider = org.mockito.Mockito.mock(api.m2.file.shared.security.OidcSettingsProvider.class);
+        var settings = TokenSettings.builder()
+                .issuerUrl("")
+                .jwksUrl("")
+                .rolesClaim(rolesClaim)
+                .build();
+        org.mockito.Mockito.lenient().when(provider.tokenSettings()).thenReturn(settings);
+        return provider;
     }
 }

@@ -65,7 +65,14 @@ class UserSharingServiceTest {
     UserSharingService userSharingService;
 
     FileEntity file = FileEntity.builder().id(1L).workspaceId(5L).name("doc.txt").type(FileType.FILE).build();
-    UserMe owner = new UserMe(1L, "owner@example.com", "Nombre", "Apellido", "PERSONAL", null);
+    UserMe owner = UserMe.builder()
+            .id(1L)
+            .email("owner@example.com")
+            .givenName("Nombre")
+            .familyName("Apellido")
+            .userType("PERSONAL")
+            .metadata(null)
+            .build();
 
     @BeforeEach
     void setUp() {
@@ -77,10 +84,18 @@ class UserSharingServiceTest {
 
     @Test
     void shareWithUser_savesTheGrantAfterResolvingTheEmail() {
-        var request = new CreateUserFileShareRequest(1L, "friend@example.com", SharePermission.READ, null);
+        var request = CreateUserFileShareRequest.builder()
+                .fileId(1L)
+                .email("friend@example.com")
+                .permission(SharePermission.READ)
+                .expiresAt(null)
+                .build();
         when(fileRepository.findById(1L)).thenReturn(Optional.of(file));
         when(userService.lookupUserByEmail("friend@example.com"))
-                .thenReturn(new UserLookupResponse(42L, "friend@example.com"));
+                .thenReturn(UserLookupResponse.builder()
+                        .id(42L)
+                        .email("friend@example.com")
+                        .build());
         when(userFileShareRepository.existsByFileIdAndSharedWithUserId(1L, 42L)).thenReturn(false);
         when(userFileShareMapper.toResponse(any(UserFileShare.class))).thenAnswer(invocation -> {
             UserFileShare share = invocation.getArgument(0);
@@ -102,10 +117,18 @@ class UserSharingServiceTest {
 
     @Test
     void shareWithUser_publishesAUserFileShareEventForTheRecipient() {
-        var request = new CreateUserFileShareRequest(1L, "friend@example.com", SharePermission.READ_WRITE, null);
+        var request = CreateUserFileShareRequest.builder()
+                .fileId(1L)
+                .email("friend@example.com")
+                .permission(SharePermission.READ_WRITE)
+                .expiresAt(null)
+                .build();
         when(fileRepository.findById(1L)).thenReturn(Optional.of(file));
         when(userService.lookupUserByEmail("friend@example.com"))
-                .thenReturn(new UserLookupResponse(42L, "friend@example.com"));
+                .thenReturn(UserLookupResponse.builder()
+                        .id(42L)
+                        .email("friend@example.com")
+                        .build());
         when(userFileShareRepository.existsByFileIdAndSharedWithUserId(1L, 42L)).thenReturn(false);
         when(userFileShareMapper.toResponse(any(UserFileShare.class)))
                 .thenReturn(UserFileShareResponse.builder().build());
@@ -125,10 +148,18 @@ class UserSharingServiceTest {
 
     @Test
     void shareWithUser_rejectsADuplicateGrantForTheSamePerson() {
-        var request = new CreateUserFileShareRequest(1L, "friend@example.com", SharePermission.READ, null);
+        var request = CreateUserFileShareRequest.builder()
+                .fileId(1L)
+                .email("friend@example.com")
+                .permission(SharePermission.READ)
+                .expiresAt(null)
+                .build();
         when(fileRepository.findById(1L)).thenReturn(Optional.of(file));
         when(userService.lookupUserByEmail("friend@example.com"))
-                .thenReturn(new UserLookupResponse(42L, "friend@example.com"));
+                .thenReturn(UserLookupResponse.builder()
+                        .id(42L)
+                        .email("friend@example.com")
+                        .build());
         when(userFileShareRepository.existsByFileIdAndSharedWithUserId(1L, 42L)).thenReturn(true);
 
         assertThatThrownBy(() -> userSharingService.shareWithUser(request))
@@ -138,10 +169,18 @@ class UserSharingServiceTest {
 
     @Test
     void shareWithUser_rejectsSharingAFileWithYourself() {
-        var request = new CreateUserFileShareRequest(1L, "owner@example.com", SharePermission.READ, null);
+        var request = CreateUserFileShareRequest.builder()
+                .fileId(1L)
+                .email("owner@example.com")
+                .permission(SharePermission.READ)
+                .expiresAt(null)
+                .build();
         when(fileRepository.findById(1L)).thenReturn(Optional.of(file));
         when(userService.lookupUserByEmail("owner@example.com"))
-                .thenReturn(new UserLookupResponse(1L, "owner@example.com"));
+                .thenReturn(UserLookupResponse.builder()
+                        .id(1L)
+                        .email("owner@example.com")
+                        .build());
 
         assertThatThrownBy(() -> userSharingService.shareWithUser(request))
                 .isInstanceOf(BusinessException.class);
@@ -151,7 +190,12 @@ class UserSharingServiceTest {
 
     @Test
     void shareWithUser_throwsWhenNoAccountMatchesTheEmail() {
-        var request = new CreateUserFileShareRequest(1L, "nobody@example.com", SharePermission.READ, null);
+        var request = CreateUserFileShareRequest.builder()
+                .fileId(1L)
+                .email("nobody@example.com")
+                .permission(SharePermission.READ)
+                .expiresAt(null)
+                .build();
         when(fileRepository.findById(1L)).thenReturn(Optional.of(file));
         when(userService.lookupUserByEmail("nobody@example.com"))
                 .thenThrow(new EntityNotFoundException("No existe ningún usuario con el email 'nobody@example.com'"));
@@ -163,7 +207,12 @@ class UserSharingServiceTest {
 
     @Test
     void shareWithUser_throwsWhenTheFileDoesNotExist() {
-        var request = new CreateUserFileShareRequest(404L, "friend@example.com", SharePermission.READ, null);
+        var request = CreateUserFileShareRequest.builder()
+                .fileId(404L)
+                .email("friend@example.com")
+                .permission(SharePermission.READ)
+                .expiresAt(null)
+                .build();
         when(fileRepository.findById(404L)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> userSharingService.shareWithUser(request))
@@ -173,10 +222,18 @@ class UserSharingServiceTest {
     @Test
     void shareWithUser_persistsTheExpirationDateWhenProvided() {
         LocalDateTime expiresAt = LocalDateTime.now().plusDays(7);
-        var request = new CreateUserFileShareRequest(1L, "friend@example.com", SharePermission.READ, expiresAt);
+        var request = CreateUserFileShareRequest.builder()
+                .fileId(1L)
+                .email("friend@example.com")
+                .permission(SharePermission.READ)
+                .expiresAt(expiresAt)
+                .build();
         when(fileRepository.findById(1L)).thenReturn(Optional.of(file));
         when(userService.lookupUserByEmail("friend@example.com"))
-                .thenReturn(new UserLookupResponse(42L, "friend@example.com"));
+                .thenReturn(UserLookupResponse.builder()
+                        .id(42L)
+                        .email("friend@example.com")
+                        .build());
         when(userFileShareMapper.toResponse(any(UserFileShare.class))).thenAnswer(invocation -> {
             UserFileShare share = invocation.getArgument(0);
             return UserFileShareResponse.builder().expiresAt(share.getExpiresAt()).build();
@@ -192,7 +249,10 @@ class UserSharingServiceTest {
         var share = UserFileShare.builder().id(9L).fileId(1L).sharedWithUserId(42L)
                 .sharedWithEmail("friend@example.com").permission(SharePermission.READ).createdBy(1L).build();
         LocalDateTime newExpiry = LocalDateTime.now().plusDays(30);
-        var request = new UpdateUserFileShareRequest(SharePermission.READ_WRITE, newExpiry);
+        var request = UpdateUserFileShareRequest.builder()
+                .permission(SharePermission.READ_WRITE)
+                .expiresAt(newExpiry)
+                .build();
         when(userFileShareRepository.findById(9L)).thenReturn(Optional.of(share));
         when(fileRepository.findById(1L)).thenReturn(Optional.of(file));
         when(userFileShareMapper.toResponse(share)).thenAnswer(invocation ->
@@ -213,7 +273,10 @@ class UserSharingServiceTest {
         var share = UserFileShare.builder().id(9L).fileId(1L).sharedWithUserId(42L)
                 .sharedWithEmail("friend@example.com").permission(SharePermission.READ)
                 .expiresAt(LocalDateTime.now().plusDays(1)).createdBy(1L).build();
-        var request = new UpdateUserFileShareRequest(SharePermission.READ, null);
+        var request = UpdateUserFileShareRequest.builder()
+                .permission(SharePermission.READ)
+                .expiresAt(null)
+                .build();
         when(userFileShareRepository.findById(9L)).thenReturn(Optional.of(share));
         when(fileRepository.findById(1L)).thenReturn(Optional.of(file));
         when(userFileShareMapper.toResponse(share)).thenReturn(UserFileShareResponse.builder().build());
@@ -230,7 +293,10 @@ class UserSharingServiceTest {
                 .sharedWithEmail("friend@example.com").permission(SharePermission.READ)
                 .expiresAt(oldExpiry).expiryReminderSentAt(LocalDateTime.now().minusHours(1)).createdBy(1L).build();
         var newExpiry = LocalDateTime.now().plusDays(30);
-        var request = new UpdateUserFileShareRequest(SharePermission.READ, newExpiry);
+        var request = UpdateUserFileShareRequest.builder()
+                .permission(SharePermission.READ)
+                .expiresAt(newExpiry)
+                .build();
         when(userFileShareRepository.findById(9L)).thenReturn(Optional.of(share));
         when(fileRepository.findById(1L)).thenReturn(Optional.of(file));
         when(userFileShareMapper.toResponse(share)).thenReturn(UserFileShareResponse.builder().build());
@@ -247,7 +313,10 @@ class UserSharingServiceTest {
         var share = UserFileShare.builder().id(9L).fileId(1L).sharedWithUserId(42L)
                 .sharedWithEmail("friend@example.com").permission(SharePermission.READ)
                 .expiresAt(expiry).expiryReminderSentAt(reminderSentAt).createdBy(1L).build();
-        var request = new UpdateUserFileShareRequest(SharePermission.READ_WRITE, expiry);
+        var request = UpdateUserFileShareRequest.builder()
+                .permission(SharePermission.READ_WRITE)
+                .expiresAt(expiry)
+                .build();
         when(userFileShareRepository.findById(9L)).thenReturn(Optional.of(share));
         when(fileRepository.findById(1L)).thenReturn(Optional.of(file));
         when(userFileShareMapper.toResponse(share)).thenReturn(UserFileShareResponse.builder().build());
@@ -261,7 +330,10 @@ class UserSharingServiceTest {
     void updateShare_throwsWhenTheShareDoesNotExist() {
         when(userFileShareRepository.findById(404L)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> userSharingService.updateShare(404L, new UpdateUserFileShareRequest(SharePermission.READ, null)))
+        assertThatThrownBy(() -> userSharingService.updateShare(404L, UpdateUserFileShareRequest.builder()
+                .permission(SharePermission.READ)
+                .expiresAt(null)
+                .build()))
                 .isInstanceOf(EntityNotFoundException.class);
         verify(userFileShareRepository, never()).save(any());
     }

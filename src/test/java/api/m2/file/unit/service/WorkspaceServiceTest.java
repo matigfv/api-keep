@@ -52,7 +52,14 @@ class WorkspaceServiceTest {
 
     @Test
     void leaveWorkspace_delegatesToIdentityClient() {
-        when(userService.getMe()).thenReturn(new UserMe(1L, "a@test.com", "A", "A", "PERSONAL", null));
+        when(userService.getMe()).thenReturn(UserMe.builder()
+                .id(1L)
+                .email("a@test.com")
+                .givenName("A")
+                .familyName("A")
+                .userType("PERSONAL")
+                .metadata(null)
+                .build());
         when(userSettingService.getDefaultWorkspaceId(1L)).thenReturn(Optional.of(10L));
 
         workspaceService.leaveWorkspace(10L);
@@ -64,7 +71,14 @@ class WorkspaceServiceTest {
 
     @Test
     void leaveWorkspace_doesNotClearDefaultWhenLeavingADifferentWorkspace() {
-        when(userService.getMe()).thenReturn(new UserMe(1L, "a@test.com", "A", "A", "PERSONAL", null));
+        when(userService.getMe()).thenReturn(UserMe.builder()
+                .id(1L)
+                .email("a@test.com")
+                .givenName("A")
+                .familyName("A")
+                .userType("PERSONAL")
+                .metadata(null)
+                .build());
         when(userSettingService.getDefaultWorkspaceId(1L)).thenReturn(Optional.of(99L));
 
         workspaceService.leaveWorkspace(10L);
@@ -111,8 +125,15 @@ class WorkspaceServiceTest {
 
     @Test
     void getMyInvitations_returnsWhatIdentityClientReturns() {
-        var invitation = new WorkspaceInvitationDTO(1L, 10L, "Familia", "owner@test.com",
-                InvitationStatus.PENDING, WorkspaceRole.COLLABORATOR, LocalDateTime.now());
+        var invitation = WorkspaceInvitationDTO.builder()
+                .id(1L)
+                .workspaceId(10L)
+                .workspaceName("Familia")
+                .invitedByEmail("owner@test.com")
+                .status(InvitationStatus.PENDING)
+                .role(WorkspaceRole.COLLABORATOR)
+                .createdAt(LocalDateTime.now())
+                .build();
         when(identityClient.getInvitations()).thenReturn(List.of(invitation));
 
         var result = workspaceService.getMyInvitations();
@@ -122,7 +143,11 @@ class WorkspaceServiceTest {
 
     @Test
     void sendInvitation_delegatesToIdentityClient() {
-        var body = new WorkspaceSendInvitationDTO(10L, List.of("nuevo@test.com"), WorkspaceRole.COLLABORATOR);
+        var body = WorkspaceSendInvitationDTO.builder()
+                .workspaceId(10L)
+                .emails(List.of("nuevo@test.com"))
+                .role(WorkspaceRole.COLLABORATOR)
+                .build();
 
         workspaceService.sendInvitation(10L, body);
 
@@ -131,7 +156,10 @@ class WorkspaceServiceTest {
 
     @Test
     void acceptRejectInvitation_delegatesToIdentityClient() {
-        var body = new AcceptRejectInvitationDTO(1L, true);
+        var body = AcceptRejectInvitationDTO.builder()
+                .id(1L)
+                .status(true)
+                .build();
 
         workspaceService.acceptRejectInvitation(body);
 
@@ -140,8 +168,15 @@ class WorkspaceServiceTest {
 
     @Test
     void getSentInvitations_returnsWhatIdentityClientReturns() {
-        var invitation = new WorkspaceSentInvitationDTO(1L, 10L, "Familia", "invited@test.com",
-                InvitationStatus.PENDING, WorkspaceRole.COLLABORATOR, LocalDateTime.now());
+        var invitation = WorkspaceSentInvitationDTO.builder()
+                .id(1L)
+                .workspaceId(10L)
+                .workspaceName("Familia")
+                .invitedUserEmail("invited@test.com")
+                .status(InvitationStatus.PENDING)
+                .role(WorkspaceRole.COLLABORATOR)
+                .createdAt(LocalDateTime.now())
+                .build();
         when(identityClient.getSentInvitations()).thenReturn(List.of(invitation));
 
         var result = workspaceService.getSentInvitations();

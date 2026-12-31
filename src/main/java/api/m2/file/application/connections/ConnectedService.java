@@ -1,5 +1,6 @@
 package api.m2.file.application.connections;
 
+import org.apache.commons.lang3.StringUtils;
 import api.m2.file.application.files.FileBrowseService;
 import api.m2.file.application.files.FileDownloadService;
 import api.m2.file.application.files.FileUploadService;
@@ -48,7 +49,11 @@ public class ConnectedService {
                 .flatMap(share -> fileRepository.findById(share.getFileId())
                         .filter(folder -> folder.getDeletedAt() == null
                                 && folder.getWorkspaceId().equals(connection.workspaceId()))
-                        .map(folder -> new ConnectionFolder(folder.getId(), folder.getName(), share.getPermission()))
+                        .map(folder -> ConnectionFolder.builder()
+                                .folderId(folder.getId())
+                                .name(folder.getName())
+                                .permission(share.getPermission())
+                                .build())
                         .stream())
                 .toList();
     }
@@ -84,11 +89,13 @@ public class ConnectedService {
     }
 
     private ApiKeyIdentity authenticate(String key) {
-        if (key == null || key.isBlank()) {
+        if (StringUtils.isBlank(key)) {
             throw new BadCredentialsException("Falta la API key");
         }
         try {
-            var connection = identityClient.introspect(new IntrospectRequest(key));
+            var connection = identityClient.introspect(IntrospectRequest.builder()
+                    .key(key)
+                    .build());
             if (!ConnectionService.APP_NAME.equals(connection.app())) {
                 throw new BadCredentialsException("La API key no es para esta aplicación");
             }

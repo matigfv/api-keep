@@ -1,5 +1,6 @@
 package api.m2.file.unit.security;
 
+import api.m2.file.dto.identity.TokenSettings;
 import api.m2.file.shared.config.properties.JwtConverterProperties;
 import api.m2.file.shared.security.JwtAuthenticationConverter;
 import org.junit.jupiter.api.Test;
@@ -41,9 +42,16 @@ class JwtAuthenticationConverterTest {
     }
 
     private static JwtAuthenticationConverter converter(String rolesClaim) {
-        return new JwtAuthenticationConverter(new JwtConverterProperties("email", rolesClaim), new api.m2.file.shared.security.OidcSettingsProvider(
-                new api.m2.file.shared.config.properties.JwtProperties("http://localhost:1", ""), new api.m2.file.shared.config.properties.JwtConverterProperties("email", rolesClaim),
-                new api.m2.file.shared.config.properties.IdentityProperties("http://localhost:1", java.time.Duration.ofSeconds(1), java.time.Duration.ofSeconds(1))));
+        var provider = org.mockito.Mockito.mock(api.m2.file.shared.security.OidcSettingsProvider.class);
+        var settings = TokenSettings.builder()
+                .issuerUrl("")
+                .jwksUrl("")
+                .rolesClaim(rolesClaim)
+                .build();
+        org.mockito.Mockito.when(provider.tokenSettings()).thenReturn(settings);
+        return new JwtAuthenticationConverter(JwtConverterProperties.builder()
+                .principleAttribute("email")
+                .build(), provider);
     }
 
     private List<String> roles(Jwt jwt) {

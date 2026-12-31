@@ -1,5 +1,7 @@
 package api.m2.file.shared.security;
 
+import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.Strings;
 import api.m2.file.shared.exception.PermissionDeniedException;
 import api.m2.file.application.identity.UserService;
 import api.m2.file.application.identity.WorkspaceService;
@@ -68,14 +70,14 @@ public class StompAuthChannelInterceptor implements ChannelInterceptor {
 
     private void authenticate(StompHeaderAccessor accessor) {
         String authHeader = accessor.getFirstNativeHeader(HttpHeaders.AUTHORIZATION);
-        if (authHeader == null || !authHeader.regionMatches(true, 0, BEARER_PREFIX, 0, BEARER_PREFIX.length())) {
+        if (!Strings.CI.startsWith(authHeader, BEARER_PREFIX)) {
             log.warn("Conexión WebSocket rechazada: sin header Authorization");
             throw new MessagingException("Falta autenticación");
         }
 
         Jwt jwt;
         try {
-            jwt = jwtDecoder.decode(authHeader.substring(BEARER_PREFIX.length()));
+            jwt = jwtDecoder.decode(StringUtils.substring(authHeader, BEARER_PREFIX.length()));
         } catch (JwtException e) {
             log.warn("Conexión WebSocket rechazada: token inválido");
             throw new MessagingException("Token inválido", e);
@@ -110,7 +112,7 @@ public class StompAuthChannelInterceptor implements ChannelInterceptor {
 
         String emailMatch = firstGroupMatch(EMAIL_SCOPED_TOPICS, destination);
         if (emailMatch != null) {
-            if (!emailMatch.equalsIgnoreCase(user.getName())) {
+            if (!Strings.CI.equals(emailMatch, user.getName())) {
                 log.warn("SUBSCRIBE rechazado: '{}' intentó suscribirse a un topic de otro usuario ({})",
                         user.getName(), destination);
                 throw new MessagingException("No autorizado");

@@ -33,7 +33,13 @@ class WorkspaceMembershipPublishServiceWebSocketTest {
 
     @Test
     void onMemberRemoved_publishesToTheRemovedUsersEmailScopedTopic() {
-        var event = new MemberRemovedReceivedEvent(10L, "Casa", "owner@test.com", "removed@test.com", LocalDateTime.now());
+        var event = MemberRemovedReceivedEvent.builder()
+                .workspaceId(10L)
+                .workspaceName("Casa")
+                .removedByEmail("owner@test.com")
+                .removedUserEmail("removed@test.com")
+                .removedAt(LocalDateTime.now())
+                .build();
 
         service.onMemberRemoved(event);
 

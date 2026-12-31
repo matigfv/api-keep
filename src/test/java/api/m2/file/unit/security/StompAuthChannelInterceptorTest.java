@@ -1,5 +1,6 @@
 package api.m2.file.unit.security;
 
+import api.m2.file.dto.identity.TokenSettings;
 import api.m2.file.shared.config.properties.JwtConverterProperties;
 import api.m2.file.dto.identity.UserMe;
 import api.m2.file.shared.exception.PermissionDeniedException;
@@ -52,10 +53,10 @@ class StompAuthChannelInterceptorTest {
     void setUp() {
         interceptor = new StompAuthChannelInterceptor(
                 jwtDecoder,
-                new JwtAuthenticationConverter(new JwtConverterProperties("email", "realm_access.roles"),
-                        new api.m2.file.shared.security.OidcSettingsProvider(
-                new api.m2.file.shared.config.properties.JwtProperties("http://localhost:1", ""), new api.m2.file.shared.config.properties.JwtConverterProperties("email", "realm_access.roles"),
-                new api.m2.file.shared.config.properties.IdentityProperties("http://localhost:1", java.time.Duration.ofSeconds(1), java.time.Duration.ofSeconds(1)))), userService, workspaceService);
+                new JwtAuthenticationConverter(JwtConverterProperties.builder()
+                        .principleAttribute("email")
+                        .build(),
+                        provider("realm_access.roles")), userService, workspaceService);
     }
 
     private Jwt jwtFor(String email) {
@@ -109,7 +110,14 @@ class StompAuthChannelInterceptorTest {
     @Test
     void connect_setsTheUserAndResolvesUserIdIntoTheSession() {
         when(jwtDecoder.decode("good-token")).thenReturn(jwtFor("user@example.com"));
-        when(userService.getMe()).thenReturn(new UserMe(1L, "user@example.com", "N", "A", "PERSONAL", null));
+        when(userService.getMe()).thenReturn(UserMe.builder()
+                .id(1L)
+                .email("user@example.com")
+                .givenName("N")
+                .familyName("A")
+                .userType("PERSONAL")
+                .metadata(null)
+                .build());
         Map<String, Object> sessionAttributes = new HashMap<>();
         Message<byte[]> message = connectMessage("Bearer good-token", sessionAttributes);
 
@@ -208,5 +216,16 @@ class StompAuthChannelInterceptorTest {
         Message<?> result = interceptor.preSend(message, null);
 
         assertThat(result).isSameAs(message);
+    }
+
+    private static api.m2.file.shared.security.OidcSettingsProvider provider(String rolesClaim) {
+        var provider = org.mockito.Mockito.mock(api.m2.file.shared.security.OidcSettingsProvider.class);
+        var settings = TokenSettings.builder()
+                .issuerUrl("")
+                .jwksUrl("")
+                .rolesClaim(rolesClaim)
+                .build();
+        org.mockito.Mockito.lenient().when(provider.tokenSettings()).thenReturn(settings);
+        return provider;
     }
 }

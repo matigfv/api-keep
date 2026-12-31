@@ -47,8 +47,19 @@ class UserSettingServiceTest {
     }
 
     private static UserMe meWithDefault(Long defaultWorkspaceId) {
-        return new UserMe(1L, "a@test.com", "A", "A", "PERSONAL",
-                new UserMe.Metadata(false, true, List.of(), defaultWorkspaceId));
+        return UserMe.builder()
+                .id(1L)
+                .email("a@test.com")
+                .givenName("A")
+                .familyName("A")
+                .userType("PERSONAL")
+                .metadata(UserMe.Metadata.builder()
+                        .isFirstLogin(false)
+                        .hasSeenTour(true)
+                        .userRole(List.of())
+                        .defaultWorkspaceId(defaultWorkspaceId)
+                        .build())
+                .build();
     }
 
     private static UserSetting local(Long value) {
@@ -74,7 +85,9 @@ class UserSettingServiceTest {
         var result = service.getByKey(UserSettingKey.DEFAULT_WORKSPACE);
 
         assertThat(result.value()).isEqualTo(7L);
-        verify(identityClient).setDefaultWorkspace(new SetDefaultWorkspaceRequest(7L));
+        verify(identityClient).setDefaultWorkspace(SetDefaultWorkspaceRequest.builder()
+                .workspaceId(7L)
+                .build());
         verify(userService).evictMe();
     }
 
@@ -105,7 +118,14 @@ class UserSettingServiceTest {
 
     @Test
     void getByKey_toleratesMissingMetadata() {
-        when(userService.getMe()).thenReturn(new UserMe(1L, "a@test.com", "A", "A", "PERSONAL", null));
+        when(userService.getMe()).thenReturn(UserMe.builder()
+                .id(1L)
+                .email("a@test.com")
+                .givenName("A")
+                .familyName("A")
+                .userType("PERSONAL")
+                .metadata(null)
+                .build());
         when(userSettingRepository.findByUserIdAndSettingKey(1L, UserSettingKey.DEFAULT_WORKSPACE))
                 .thenReturn(Optional.empty());
 
@@ -124,7 +144,9 @@ class UserSettingServiceTest {
 
         assertThat(result.value()).isEqualTo(12L);
         InOrder order = inOrder(identityClient, userService, userSettingRepository);
-        order.verify(identityClient).setDefaultWorkspace(new SetDefaultWorkspaceRequest(12L));
+        order.verify(identityClient).setDefaultWorkspace(SetDefaultWorkspaceRequest.builder()
+                .workspaceId(12L)
+                .build());
         order.verify(userService).evictMe();
         order.verify(userSettingRepository).saveAndFlush(any(UserSetting.class));
     }

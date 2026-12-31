@@ -124,7 +124,13 @@ class ConnectedServiceTest {
 
     private void key(String app) {
         when(identityClient.introspect(any()))
-                .thenReturn(new ApiKeyIdentity(CONNECTION, WORKSPACE, app, "Movements", 7L));
+                .thenReturn(ApiKeyIdentity.builder()
+                        .id(CONNECTION)
+                        .workspaceId(WORKSPACE)
+                        .app(app)
+                        .name("Movements")
+                        .createdBy(7L)
+                        .build());
     }
 
     private void share(SharePermission permission) {

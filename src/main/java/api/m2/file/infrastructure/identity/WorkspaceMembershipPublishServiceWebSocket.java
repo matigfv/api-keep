@@ -24,6 +24,9 @@ public class WorkspaceMembershipPublishServiceWebSocket {
         log.debug("{} fue eliminado del workspace {} (por {})",
                 event.removedUserEmail(), event.workspaceId(), event.removedByEmail());
         String topic = WebSocketTopics.membershipRemoved(event.removedUserEmail());
-        messagingTemplate.convertAndSend(topic, new EventWrapper<>(EventType.WORKSPACE_LEFT, event));
+        messagingTemplate.convertAndSend(topic, EventWrapper.builder()
+                .eventType(EventType.WORKSPACE_LEFT)
+                .message(event)
+                .build());
     }
 }

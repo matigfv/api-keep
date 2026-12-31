@@ -201,7 +201,7 @@ curl -X POST http://localhost:8082/v1/setup -H 'Content-Type: application/json' 
 }'
 ```
 
-Keep and its frontend read that configuration from identity. Setting `KC_URL_REALM` or `OIDC_ISSUER_URL` on the backends, or mounting your own `/app/web/config.js`, still overrides it.
+Keep and its frontend read that configuration from identity. Mounting your own `/app/web/config.js` with an auth block still overrides it in the browser.
 
 ```bash
 docker compose up -d
@@ -233,7 +233,7 @@ Full interactive documentation is available at `/swagger-ui.html` once the app i
 
 Keycloak OAuth2 with JWT (RS256). Include the token in the `Authorization` header as `Bearer <token>`.
 
-Keycloak is the default. Any OIDC provider that signs with RS256 works by setting `OIDC_ISSUER_URL`, `OIDC_JWKS_URL` and `OIDC_ROLES_CLAIM` (default `realm_access.roles`). Roles must be named `ROLE_ADMIN`, `ROLE_FAMILY` or `ROLE_GUEST`, and the token needs an `email` claim.
+Any OpenID Connect provider that signs with RS256 works; its settings are stored in api-identity and read by Keep from `IDENTITY_API_URL`. Roles must be named `ROLE_ADMIN`, `ROLE_FAMILY` or `ROLE_GUEST`, and the token needs an `email` claim.
 
 ## Real-time events
 

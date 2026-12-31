@@ -1,7 +1,9 @@
 package api.m2.file.shared.config.properties;
 
+import lombok.Builder;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 @ConfigurationProperties(prefix = "jwt.auth.converter")
-public record JwtConverterProperties(String principleAttribute, String rolesClaim) {
+@Builder
+public record JwtConverterProperties(String principleAttribute) {
 }

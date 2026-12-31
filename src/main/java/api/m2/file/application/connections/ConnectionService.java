@@ -42,15 +42,28 @@ public class ConnectionService {
     public List<ConnectionResponse> list(Long workspaceId) {
         verifyMember(workspaceId);
         return keysOf(workspaceId).stream()
-                .map(key -> new ConnectionResponse(key.id(), key.name(), key.prefix(), foldersOf(key.id())))
+                .map(key -> ConnectionResponse.builder()
+                        .id(key.id())
+                        .name(key.name())
+                        .prefix(key.prefix())
+                        .folders(foldersOf(key.id()))
+                        .build())
                 .toList();
     }
 
     public CreatedConnectionResponse create(CreateConnectionRequest request) {
         verifyMember(request.workspaceId());
         var created = identityClient.createApiKey(
-                new CreateApiKeyRequest(request.workspaceId(), APP_NAME, request.name()));
-        return new CreatedConnectionResponse(created.details().id(), created.details().name(), created.key());
+                CreateApiKeyRequest.builder()
+                        .workspaceId(request.workspaceId())
+                        .app(APP_NAME)
+                        .name(request.name())
+                        .build());
+        return CreatedConnectionResponse.builder()
+                .id(created.details().id())
+                .name(created.details().name())
+                .key(created.key())
+                .build();
     }
 
     @Transactional(rollbackFor = Exception.class)
@@ -110,7 +123,11 @@ public class ConnectionService {
         return shareRepository.findByConnectionId(connectionId).stream()
                 .flatMap(share -> fileRepository.findById(share.getFileId())
                         .filter(folder -> folder.getDeletedAt() == null)
-                        .map(folder -> new ConnectionFolder(folder.getId(), folder.getName(), share.getPermission()))
+                        .map(folder -> ConnectionFolder.builder()
+                                .folderId(folder.getId())
+                                .name(folder.getName())
+                                .permission(share.getPermission())
+                                .build())
                         .stream())
                 .toList();
     }

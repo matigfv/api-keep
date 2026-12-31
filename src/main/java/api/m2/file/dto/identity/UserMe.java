@@ -1,7 +1,9 @@
 package api.m2.file.dto.identity;
 
+import lombok.Builder;
 import java.util.List;
 
+@Builder
 public record UserMe(
         Long id,
         String email,
@@ -10,6 +12,7 @@ public record UserMe(
         String userType,
         Metadata metadata
 ) {
+    @Builder
     public record Metadata(
             boolean isFirstLogin,
             boolean hasSeenTour,

@@ -75,7 +75,11 @@ public class FileOrganizationService {
         fileRepository.save(entity);
 
         FileDTO response = fileResponses.toResponseNode(entity);
-        eventPublisher.publishEvent(new FileTreeChangedEvent(entity.getWorkspaceId(), EventType.FILE_UPDATED, response));
+        eventPublisher.publishEvent(FileTreeChangedEvent.builder()
+                .workspaceId(entity.getWorkspaceId())
+                .eventType(EventType.FILE_UPDATED)
+                .file(response)
+                .build());
         fileActivityLogService.record(entity.getId(), entity.getWorkspaceId(), FileActivityAction.RENAMED,
                 newName, actor.id(), actor.email(), "de '" + oldName + "'");
         return response;
@@ -128,7 +132,11 @@ public class FileOrganizationService {
         fileRepository.save(entity);
 
         FileDTO response = fileResponses.toResponseNode(entity);
-        eventPublisher.publishEvent(new FileTreeChangedEvent(entity.getWorkspaceId(), EventType.FILE_UPDATED, response));
+        eventPublisher.publishEvent(FileTreeChangedEvent.builder()
+                .workspaceId(entity.getWorkspaceId())
+                .eventType(EventType.FILE_UPDATED)
+                .file(response)
+                .build());
         fileActivityLogService.record(entity.getId(), entity.getWorkspaceId(), FileActivityAction.MOVED,
                 entity.getName(), owner.id(), owner.email(), "a '" + newParent.getName() + "'");
         return response;
@@ -160,7 +168,9 @@ public class FileOrganizationService {
 
     public ExpirySuggestion suggestExpiration(Long id) {
         FileEntity entity = FileAccess.requireNotTrashed(fileAccess.requireWithWriteAccess(id, userService.getMe().id()));
-        return new ExpirySuggestion(ExpiryDateFinder.find(entity.getContent()).orElse(null));
+        return ExpirySuggestion.builder()
+                .expiresOn(ExpiryDateFinder.find(entity.getContent()).orElse(null))
+                .build();
     }
 
     @Transactional(rollbackFor = Exception.class)

@@ -1,5 +1,7 @@
 package api.m2.file.infrastructure.files.ocr;
 
+import org.apache.commons.lang3.Strings;
+import org.apache.commons.lang3.StringUtils;
 import api.m2.file.application.files.port.DocumentReader;
 import api.m2.file.shared.config.properties.OcrProperties;
 import lombok.RequiredArgsConstructor;
@@ -14,7 +16,6 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.concurrent.TimeUnit;
 
 @Component
@@ -50,7 +51,7 @@ public class LiteParseReader implements DocumentReader {
         Path output = Files.createTempFile("keep-thumb", ".out");
         Path errors = Files.createTempFile("keep-thumb", ".log");
         try {
-            var dpi = source.toString().endsWith(".pdf") ? PDF_DPI : PHOTO_DPI;
+            var dpi = Strings.CS.endsWith(source.toString(), ".pdf") ? PDF_DPI : PHOTO_DPI;
             run(RENDER_TIMEOUT, output, errors, "screenshot", source.toString(), "-o", directory.toString(),
                     "--target-pages", "1", "--dpi", dpi, "--quiet");
         } finally {
@@ -79,16 +80,16 @@ public class LiteParseReader implements DocumentReader {
         }
         if (process.exitValue() != 0) {
             throw new IOException("El OCR terminó con código %d: %s".formatted(
-                    process.exitValue(), Files.readString(errors).strip()));
+                    process.exitValue(), StringUtils.strip(Files.readString(errors))));
         }
     }
 
     private static String collapseSpaces(String text) {
-        return text.replaceAll("[ \\t]+", " ").replaceAll(" ?\\n ?", "\n").replaceAll("\\n{3,}", "\n\n").strip();
+        return StringUtils.strip(text.replaceAll("[ \\t]+", " ").replaceAll(" ?\\n ?", "\n").replaceAll("\\n{3,}", "\n\n"));
     }
 
     private String executable() {
-        var windows = System.getProperty("os.name").toLowerCase(Locale.ROOT).startsWith("windows");
+        var windows = Strings.CI.startsWith(System.getProperty("os.name"), "windows");
         return windows && "lit".equals(properties.command()) ? "lit.cmd" : properties.command();
     }
 
@@ -100,6 +101,6 @@ public class LiteParseReader implements DocumentReader {
         if (pages.isEmpty()) {
             throw new IOException("El OCR no devolvió ninguna página");
         }
-        return String.join("\n", pages);
+        return StringUtils.join(pages, "\n");
     }
 }

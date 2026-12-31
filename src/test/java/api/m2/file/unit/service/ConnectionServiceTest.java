@@ -49,7 +49,13 @@ class ConnectionServiceTest {
     @BeforeEach
     void setUp() {
         when(identityClient.getApiKeys(WORKSPACE, "api-keep")).thenReturn(
-                List.of(new ApiKeyDTO(CONNECTION, WORKSPACE, "api-keep", "Movements", "key_abc")));
+                List.of(ApiKeyDTO.builder()
+                        .id(CONNECTION)
+                        .workspaceId(WORKSPACE)
+                        .app("api-keep")
+                        .name("Movements")
+                        .prefix("key_abc")
+                        .build()));
         when(files.findById(FOLDER)).thenReturn(Optional.of(folder));
     }
 
@@ -80,6 +86,10 @@ class ConnectionServiceTest {
     }
 
     private static ShareWithConnectionRequest request(SharePermission permission) {
-        return new ShareWithConnectionRequest(WORKSPACE, FOLDER, permission);
+        return ShareWithConnectionRequest.builder()
+                .workspaceId(WORKSPACE)
+                .folderId(FOLDER)
+                .permission(permission)
+                .build();
     }
 }

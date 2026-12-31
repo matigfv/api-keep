@@ -1,5 +1,6 @@
 package api.m2.file.application.files.ocr;
 
+import org.apache.commons.lang3.StringUtils;
 public final class SearchableContent {
 
     private static final int MAX_CHARS = 5_000_000;
@@ -12,6 +13,6 @@ public final class SearchableContent {
             return text;
         }
         int end = Character.isHighSurrogate(text.charAt(MAX_CHARS - 1)) ? MAX_CHARS - 1 : MAX_CHARS;
-        return text.substring(0, end);
+        return StringUtils.substring(text, 0, end);
     }
 }

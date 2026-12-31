@@ -1,5 +1,7 @@
 package api.m2.file.application.files;
 
+import org.apache.commons.lang3.Strings;
+import org.apache.commons.lang3.StringUtils;
 import api.m2.file.application.files.ocr.SearchableContent;
 import api.m2.file.application.identity.UserService;
 import api.m2.file.application.identity.WorkspaceService;
@@ -81,7 +83,7 @@ public class FileUploadService {
         Path targetDirectory = Path.of(parent.getLocation());
 
         String originalFilename = Path.of(Objects.requireNonNull(file.originalFilename())).getFileName().toString();
-        String filename = capitalize(originalFilename);
+        String filename = StringUtils.capitalize(StringUtils.lowerCase(originalFilename, Locale.ROOT));
         Path namedTarget = fileTree.validateWithinBasePath(targetDirectory.resolve(filename));
         fileTree.verifyNameIsFree(parent.getId(), filename);
         Path target = fileRepository.existsByLocationAndDeletedAtIsNotNull(namedTarget.toString())
@@ -126,26 +128,24 @@ public class FileUploadService {
                 .build();
         fileRepository.save(entity);
         if (entity.getOcrStatus() == OcrStatus.PENDING) {
-            eventPublisher.publishEvent(new PdfUploadedEvent(entity.getId()));
+            eventPublisher.publishEvent(PdfUploadedEvent.builder()
+                    .fileId(entity.getId())
+                    .build());
         }
 
         FileDTO response = fileResponses.toResponseNode(entity);
-        eventPublisher.publishEvent(new FileTreeChangedEvent(workspaceId, EventType.FILE_ADDED, response));
+        eventPublisher.publishEvent(FileTreeChangedEvent.builder()
+                .workspaceId(workspaceId)
+                .eventType(EventType.FILE_ADDED)
+                .file(response)
+                .build());
         fileActivityLogService.record(entity.getId(), workspaceId, FileActivityAction.UPLOADED,
                 entity.getName(), ownerId, actor, null);
         return response;
     }
 
-    private static String capitalize(String filename) {
-        if (filename.isEmpty()) {
-            return filename;
-        }
-        String lower = filename.toLowerCase(Locale.ROOT);
-        return Character.toUpperCase(lower.charAt(0)) + lower.substring(1);
-    }
-
     private String extractSearchableContent(UploadedFile file, String filename) {
-        String lowerName = filename.toLowerCase(Locale.ROOT);
+        String lowerName = StringUtils.toRootLowerCase(filename);
         boolean isTextSearchable = TEXT_SEARCHABLE_EXTENSIONS.stream().anyMatch(lowerName::endsWith);
         if (!isTextSearchable) {
             return null;
@@ -165,15 +165,15 @@ public class FileUploadService {
                     "El archivo supera el tamaño máximo permitido de " + storageProperties.maxFileSize().toMegabytes() + "MB");
         }
 
-        String contentType = Objects.toString(file.contentType(), "").toLowerCase(Locale.ROOT);
-        String filename = Objects.toString(file.originalFilename(), "").toLowerCase(Locale.ROOT);
-        if (contentType.startsWith("video/") || contentType.startsWith("image/svg") || filename.endsWith(".svg")) {
+        String contentType = StringUtils.toRootLowerCase(file.contentType());
+        String filename = StringUtils.toRootLowerCase(file.originalFilename());
+        if (Strings.CS.startsWithAny(contentType, "video/", "image/svg") || Strings.CS.endsWith(filename, ".svg")) {
             throw new BusinessException("No se permite subir videos ni imágenes SVG");
         }
     }
 
     private static boolean isOcrReadable(String filename) {
-        String lowerName = filename.toLowerCase(Locale.ROOT);
+        String lowerName = StringUtils.toRootLowerCase(filename);
         return OCR_EXTENSIONS.stream().anyMatch(lowerName::endsWith);
     }
 
@@ -220,7 +220,11 @@ public class FileUploadService {
         fileRepository.save(entity);
 
         FileDTO response = fileResponses.toResponseNode(entity);
-        eventPublisher.publishEvent(new FileTreeChangedEvent(workspaceId, EventType.FILE_ADDED, response));
+        eventPublisher.publishEvent(FileTreeChangedEvent.builder()
+                .workspaceId(workspaceId)
+                .eventType(EventType.FILE_ADDED)
+                .file(response)
+                .build());
         return response;
     }
 

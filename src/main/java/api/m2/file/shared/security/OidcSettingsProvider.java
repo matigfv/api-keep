@@ -1,9 +1,9 @@
 package api.m2.file.shared.security;
 
+import org.apache.commons.lang3.StringUtils;
+import api.m2.file.dto.identity.TokenSettings;
 import api.m2.file.dto.identity.OidcClientDTO;
 import api.m2.file.dto.identity.OidcSettingsDTO;
-import api.m2.file.shared.config.properties.JwtConverterProperties;
-import api.m2.file.shared.config.properties.JwtProperties;
 import api.m2.file.shared.config.properties.IdentityProperties;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.aot.hint.annotation.RegisterReflectionForBinding;
@@ -26,53 +26,44 @@ public class OidcSettingsProvider {
     private static final String DEFAULT_CLIENT_ID = "fe-keep";
     private static final String DEFAULT_ROLES_CLAIM = "realm_access.roles";
     private static final String DEFAULT_SCOPE = "openid profile email";
-    private static final String KEYCLOAK_CERTS = "/protocol/openid-connect/certs";
     private static final Duration TTL = Duration.ofMinutes(1);
-    private static final OidcSettingsDTO EMPTY = new OidcSettingsDTO("", "", "", "", Map.of());
+    private static final OidcSettingsDTO EMPTY = OidcSettingsDTO.builder()
+            .issuerUrl("")
+            .jwksUrl("")
+            .rolesClaim("")
+            .scope("")
+            .clients(Map.of())
+            .build();
 
-    private final JwtProperties environment;
-    private final JwtConverterProperties converter;
     private final RestClient identity;
     private OidcSettingsDTO cached;
     private Instant fetchedAt = Instant.MIN;
 
-    public OidcSettingsProvider(JwtProperties environment, JwtConverterProperties converter, IdentityProperties properties) {
-        this.environment = environment;
-        this.converter = converter;
+    public OidcSettingsProvider(IdentityProperties properties) {
         var requestFactory = new JdkClientHttpRequestFactory(
                 HttpClient.newBuilder().connectTimeout(properties.connectTimeout()).build());
         requestFactory.setReadTimeout(properties.readTimeout());
         this.identity = RestClient.builder().requestFactory(requestFactory).baseUrl(properties.baseUrl()).build();
     }
 
-    public record TokenSettings(String issuerUrl, String jwksUrl, String expectedIssuer, String rolesClaim) {
-        public boolean configured() {
-            return !issuerUrl.isEmpty() || !jwksUrl.isEmpty();
-        }
-    }
-
     public TokenSettings tokenSettings() {
-        if (fromEnvironment()) {
-            var issuer = text(environment.issuerUri());
-            var jwks = first(environment.jwkSetUri(), issuer + KEYCLOAK_CERTS);
-            return new TokenSettings(issuer, jwks, "", first(converter.rolesClaim(), DEFAULT_ROLES_CLAIM));
-        }
         var remote = remote();
-        return new TokenSettings(text(remote.issuerUrl()), text(remote.jwksUrl()), text(remote.issuerUrl()),
-                first(converter.rolesClaim(), remote.rolesClaim(), DEFAULT_ROLES_CLAIM));
+        return TokenSettings.builder()
+                .issuerUrl(StringUtils.trimToEmpty(remote.issuerUrl()))
+                .jwksUrl(StringUtils.trimToEmpty(remote.jwksUrl()))
+                .rolesClaim(StringUtils.defaultIfBlank(StringUtils.trim(remote.rolesClaim()), DEFAULT_ROLES_CLAIM))
+                .build();
     }
 
     public OidcClientDTO clientSettings() {
         var remote = remote();
         var clientId = remote.clients() == null ? null : remote.clients().get(APP);
-        var rolesClaim = fromEnvironment() ? tokenSettings().rolesClaim()
-                : first(converter.rolesClaim(), remote.rolesClaim(), DEFAULT_ROLES_CLAIM);
-        return new OidcClientDTO(first(environment.issuerUri(), remote.issuerUrl()), first(clientId, DEFAULT_CLIENT_ID),
-                first(remote.scope(), DEFAULT_SCOPE), rolesClaim);
-    }
-
-    private boolean fromEnvironment() {
-        return !text(environment.issuerUri()).isEmpty() || !text(environment.jwkSetUri()).isEmpty();
+        return OidcClientDTO.builder()
+                .issuerUrl(StringUtils.trimToEmpty(remote.issuerUrl()))
+                .clientId(StringUtils.defaultIfBlank(StringUtils.trim(clientId), DEFAULT_CLIENT_ID))
+                .scope(StringUtils.defaultIfBlank(StringUtils.trim(remote.scope()), DEFAULT_SCOPE))
+                .rolesClaim(StringUtils.defaultIfBlank(StringUtils.trim(remote.rolesClaim()), DEFAULT_ROLES_CLAIM))
+                .build();
     }
 
     private synchronized OidcSettingsDTO remote() {
@@ -81,7 +72,7 @@ public class OidcSettingsProvider {
         }
         try {
             var fetched = identity.get().uri("/v1/public/oidc").retrieve().body(OidcSettingsDTO.class);
-            if (fetched != null && !(text(fetched.issuerUrl()).isEmpty() && text(fetched.jwksUrl()).isEmpty())) {
+            if (fetched != null && !StringUtils.isAllBlank(fetched.issuerUrl(), fetched.jwksUrl())) {
                 cached = fetched;
                 fetchedAt = Instant.now();
             }
@@ -90,18 +81,5 @@ public class OidcSettingsProvider {
             fetchedAt = Instant.now();
         }
         return cached == null ? EMPTY : cached;
-    }
-
-    private static String first(String... values) {
-        for (var value : values) {
-            if (!text(value).isEmpty()) {
-                return value.trim();
-            }
-        }
-        return "";
-    }
-
-    private static String text(String value) {
-        return value == null ? "" : value.trim();
     }
 }

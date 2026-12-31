@@ -1,5 +1,6 @@
 package api.m2.file.infrastructure.identity;
 
+import org.apache.commons.lang3.Strings;
 import api.m2.file.shared.config.properties.IdentityProperties;
 import api.m2.file.shared.exception.BusinessException;
 import api.m2.file.shared.exception.EntityAlreadyExistsException;
@@ -46,7 +47,7 @@ public class IdentityClientConfig {
                 .requestFactory(requestFactory)
                 .baseUrl(properties.baseUrl())
                 .requestInterceptor((request, body, execution) -> {
-                    if (!request.getURI().getPath().endsWith(INTROSPECT_PATH)) {
+                    if (!Strings.CS.endsWith(request.getURI().getPath(), INTROSPECT_PATH)) {
                         request.getHeaders().add(HttpHeaders.AUTHORIZATION, BEARER_PREFIX + this.getCurrentToken());
                     }
                     return execution.execute(request, body);

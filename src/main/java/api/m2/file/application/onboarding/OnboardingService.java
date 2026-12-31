@@ -46,8 +46,11 @@ public class OnboardingService {
         List<WorkspaceAdded> created;
         if (needsNewWorkspace) {
             var workspacesToAdd = (namesToCreate.isEmpty() ? List.of(DEFAULT_WORKSPACE_NAME) : namesToCreate)
-                    .stream().map(AddWorkspaceRecord::new).toList();
-            var result = identityClient.startOnboarding(new OnboardingStartRequest(userToAdd, workspacesToAdd));
+                    .stream().map(name -> AddWorkspaceRecord.builder().description(name).build()).toList();
+            var result = identityClient.startOnboarding(OnboardingStartRequest.builder()
+                    .user(userToAdd)
+                    .workspaces(workspacesToAdd)
+                    .build());
             owner = result.user();
             created = result.workspaces();
         } else {

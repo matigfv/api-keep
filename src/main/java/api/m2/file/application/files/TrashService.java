@@ -63,7 +63,11 @@ public class TrashService {
         fileRepository.saveAll(subtree);
 
         FileDTO deletedNode = FileDTO.builder().id(entity.getId().toString()).name(entity.getName()).build();
-        eventPublisher.publishEvent(new FileTreeChangedEvent(entity.getWorkspaceId(), EventType.FILE_DELETED, deletedNode));
+        eventPublisher.publishEvent(FileTreeChangedEvent.builder()
+                .workspaceId(entity.getWorkspaceId())
+                .eventType(EventType.FILE_DELETED)
+                .file(deletedNode)
+                .build());
         fileActivityLogService.record(entity.getId(), entity.getWorkspaceId(), FileActivityAction.DELETED,
                 entity.getName(), actor.id(), actor.email(), null);
     }
@@ -86,7 +90,11 @@ public class TrashService {
         fileRepository.saveAll(subtree);
 
         FileDTO response = fileResponses.toResponseNode(entity);
-        eventPublisher.publishEvent(new FileTreeChangedEvent(entity.getWorkspaceId(), EventType.FILE_ADDED, response));
+        eventPublisher.publishEvent(FileTreeChangedEvent.builder()
+                .workspaceId(entity.getWorkspaceId())
+                .eventType(EventType.FILE_ADDED)
+                .file(response)
+                .build());
         fileActivityLogService.record(entity.getId(), entity.getWorkspaceId(), FileActivityAction.RESTORED,
                 entity.getName(), actor.id(), actor.email(), null);
         return response;
@@ -118,7 +126,11 @@ public class TrashService {
         }
 
         FileDTO purgedNode = FileDTO.builder().id(entity.getId().toString()).name(entity.getName()).build();
-        eventPublisher.publishEvent(new FileTreeChangedEvent(entity.getWorkspaceId(), EventType.FILE_DELETED, purgedNode));
+        eventPublisher.publishEvent(FileTreeChangedEvent.builder()
+                .workspaceId(entity.getWorkspaceId())
+                .eventType(EventType.FILE_DELETED)
+                .file(purgedNode)
+                .build());
     }
 
     public List<FileDTO> listTrash(Long workspaceId) {

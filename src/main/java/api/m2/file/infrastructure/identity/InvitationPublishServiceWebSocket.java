@@ -26,16 +26,20 @@ public class InvitationPublishServiceWebSocket {
     @RabbitListener(queues = QUEUE_INVITATION_RECEIVED)
     public void onInvitationReceived(InvitationReceivedEvent event) {
         log.debug("Invitación recibida desde api-identity para {}", event.invitedUserEmail());
-        var invitationDTO = new WorkspaceInvitationDTO(
-                event.invitationId(),
-                event.workspaceId(),
-                event.workspaceName(),
-                event.invitedByEmail(),
-                InvitationStatus.PENDING,
-                event.role(),
-                event.createdAt());
+        var invitationDTO = WorkspaceInvitationDTO.builder()
+                .id(event.invitationId())
+                .workspaceId(event.workspaceId())
+                .workspaceName(event.workspaceName())
+                .invitedByEmail(event.invitedByEmail())
+                .status(InvitationStatus.PENDING)
+                .role(event.role())
+                .createdAt(event.createdAt())
+                .build();
         String topic = WebSocketTopics.invitationsNew(event.invitedUserEmail());
-        messagingTemplate.convertAndSend(topic, new EventWrapper<>(EventType.INVITATION_ADDED, invitationDTO));
+        messagingTemplate.convertAndSend(topic, EventWrapper.builder()
+                .eventType(EventType.INVITATION_ADDED)
+                .message(invitationDTO)
+                .build());
     }
 
     @RabbitListener(queues = QUEUE_INVITATION_ACCEPTED)
@@ -43,6 +47,9 @@ public class InvitationPublishServiceWebSocket {
         log.debug("Invitación {} aceptada por {} en workspace {}",
                 event.invitationId(), event.acceptedByEmail(), event.workspaceId());
         String topic = WebSocketTopics.workspaceMembersUpdate(event.workspaceId());
-        messagingTemplate.convertAndSend(topic, new EventWrapper<>(EventType.MEMBERSHIP_UPDATED, event));
+        messagingTemplate.convertAndSend(topic, EventWrapper.builder()
+                .eventType(EventType.MEMBERSHIP_UPDATED)
+                .message(event)
+                .build());
     }
 }

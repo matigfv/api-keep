@@ -1,7 +1,5 @@
 package api.m2.file.unit.security;
 
-import api.m2.file.shared.config.properties.JwtConverterProperties;
-import api.m2.file.shared.config.properties.JwtProperties;
 import api.m2.file.shared.config.properties.IdentityProperties;
 import api.m2.file.shared.security.OidcSettingsProvider;
 import com.sun.net.httpserver.HttpServer;
@@ -45,34 +43,27 @@ class OidcSettingsProviderTest {
         identity.stop(0);
     }
 
-    private OidcSettingsProvider provider(JwtProperties environment) {
+    private OidcSettingsProvider provider() {
         var url = "http://127.0.0.1:" + identity.getAddress().getPort();
-        return new OidcSettingsProvider(environment, new JwtConverterProperties("email", ""),
-                new IdentityProperties(url, Duration.ofSeconds(2), Duration.ofSeconds(2)));
+        return new OidcSettingsProvider(IdentityProperties.builder()
+                .baseUrl(url)
+                .connectTimeout(Duration.ofSeconds(2))
+                .readTimeout(Duration.ofSeconds(2))
+                .build());
     }
 
     @Test
-    void takesWhatIdentityStoresWhenTheEnvironmentSaysNothing() {
-        var provider = provider(new JwtProperties("", ""));
+    void takesWhatIdentityStores() {
+        var provider = provider();
 
         var token = provider.tokenSettings();
         var client = provider.clientSettings();
 
         assertThat(token.jwksUrl()).isEqualTo("http://id.internal/certs");
-        assertThat(token.expectedIssuer()).isEqualTo("https://id.example.test");
+        assertThat(token.issuerUrl()).isEqualTo("https://id.example.test");
         assertThat(client.clientId()).isEqualTo("my-keep");
         assertThat(client.issuerUrl()).isEqualTo("https://id.example.test");
         assertThat(client.rolesClaim()).isEqualTo("groups");
         assertThat(calls).hasValue(1);
-    }
-
-    @Test
-    void theEnvironmentWinsAndTokensNeverDependOnIdentity() {
-        var token = provider(new JwtProperties("https://env.example.test/realms/m2", "")).tokenSettings();
-
-        assertThat(token.jwksUrl()).isEqualTo("https://env.example.test/realms/m2/protocol/openid-connect/certs");
-        assertThat(token.rolesClaim()).isEqualTo("realm_access.roles");
-        assertThat(token.expectedIssuer()).isEmpty();
-        assertThat(calls).hasValue(0);
     }
 }

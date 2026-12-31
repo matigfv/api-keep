@@ -174,7 +174,11 @@ class PdfOcrServiceTest {
 
     private PdfOcrService service(boolean enabled) {
         return new PdfOcrService(fileRepository, new LocalFsStorageAdapter(), reader,
-                new OcrProperties(enabled, "lit", Duration.ofMinutes(5)));
+                OcrProperties.builder()
+                        .enabled(enabled)
+                        .command("lit")
+                        .timeout(Duration.ofMinutes(5))
+                        .build());
     }
 
     private void pending(Path location) {

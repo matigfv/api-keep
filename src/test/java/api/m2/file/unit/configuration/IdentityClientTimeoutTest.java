@@ -34,11 +34,16 @@ class IdentityClientTimeoutTest {
         server.start();
         try {
             var client = new IdentityClientConfig().identityClient(
-                    new IdentityProperties("http://127.0.0.1:" + server.getAddress().getPort(),
-                            Duration.ofSeconds(1), Duration.ofMillis(200)),
+                    IdentityProperties.builder()
+                            .baseUrl("http://127.0.0.1:" + server.getAddress().getPort())
+                            .connectTimeout(Duration.ofSeconds(1))
+                            .readTimeout(Duration.ofMillis(200))
+                            .build(),
                     JsonMapper.builder().build());
 
-            assertThatThrownBy(() -> client.introspect(new IntrospectRequest("key")))
+            assertThatThrownBy(() -> client.introspect(IntrospectRequest.builder()
+                    .key("key")
+                    .build()))
                     .isInstanceOf(RestClientException.class);
         } finally {
             release.countDown();

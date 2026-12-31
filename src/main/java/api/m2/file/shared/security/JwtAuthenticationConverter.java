@@ -1,5 +1,6 @@
 package api.m2.file.shared.security;
 
+import org.apache.commons.lang3.Strings;
 import api.m2.file.shared.config.properties.JwtConverterProperties;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -70,13 +71,13 @@ public class JwtAuthenticationConverter implements Converter<@NonNull Jwt, @NonN
 
         return roles.stream()
                 .map(String::valueOf)
-                .filter(role -> role.startsWith(ROLE_PREFIX))
+                .filter(role -> Strings.CS.startsWith(role, ROLE_PREFIX))
                 .map(SimpleGrantedAuthority::new)
                 .collect(Collectors.toSet());
     }
 
     private Object claimAt(Jwt jwt, String path) {
-        if (path.contains("://")) {
+        if (Strings.CS.contains(path, "://")) {
             return jwt.getClaim(path);
         }
         Object current = jwt.getClaims();

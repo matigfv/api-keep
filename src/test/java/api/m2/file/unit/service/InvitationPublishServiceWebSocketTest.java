@@ -37,7 +37,15 @@ class InvitationPublishServiceWebSocketTest {
     @Test
     void onInvitationReceived_publishesToTheInvitedUsersEmailScopedTopicAsAWorkspaceInvitationDTO() {
         var createdAt = LocalDateTime.now();
-        var event = new InvitationReceivedEvent(1L, 10L, "Casa", "owner@example.com", "invited@example.com", WorkspaceRole.COLLABORATOR, createdAt);
+        var event = InvitationReceivedEvent.builder()
+                .invitationId(1L)
+                .workspaceId(10L)
+                .workspaceName("Casa")
+                .invitedByEmail("owner@example.com")
+                .invitedUserEmail("invited@example.com")
+                .role(WorkspaceRole.COLLABORATOR)
+                .createdAt(createdAt)
+                .build();
 
         service.onInvitationReceived(event);
 
@@ -61,7 +69,13 @@ class InvitationPublishServiceWebSocketTest {
 
     @Test
     void onInvitationAccepted_publishesToTheWorkspacesMembersTopic() {
-        var event = new InvitationAcceptedReceivedEvent(1L, 10L, "Casa", "invited@example.com", LocalDateTime.now());
+        var event = InvitationAcceptedReceivedEvent.builder()
+                .invitationId(1L)
+                .workspaceId(10L)
+                .workspaceName("Casa")
+                .acceptedByEmail("invited@example.com")
+                .acceptedAt(LocalDateTime.now())
+                .build();
 
         service.onInvitationAccepted(event);
 

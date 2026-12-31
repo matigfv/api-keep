@@ -1,5 +1,6 @@
 package api.m2.file.application.files;
 
+import org.apache.commons.lang3.StringUtils;
 import api.m2.file.application.identity.UserService;
 import api.m2.file.application.identity.WorkspaceService;
 import api.m2.file.domain.files.FileActivityRepository;
@@ -22,7 +23,6 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -98,11 +98,11 @@ public class FileBrowseService {
         var owner = userService.getMe();
         workspaceService.verifyUserIsMemberOfWorkspace(workspaceId, owner.id());
 
-        if (query == null || query.isBlank()) {
+        if (StringUtils.isBlank(query)) {
             return List.of();
         }
 
-        String trimmed = query.trim();
+        String trimmed = StringUtils.trim(query);
         List<FileEntity> matches = fileRepository.searchByWorkspaceIdAndQuery(
                 workspaceId, trimmed, toFullTextTerms(trimmed));
         Map<Long, FileEntity> byId = loadAncestors(matches);
@@ -121,7 +121,7 @@ public class FileBrowseService {
     private static String toFullTextTerms(String query) {
         return Arrays.stream(query.split("[^\\p{L}\\p{M}\\p{N}_]+"))
                 .filter(term -> term.length() >= FULLTEXT_MIN_TERM_LENGTH)
-                .filter(term -> !FULLTEXT_STOPWORDS.contains(term.toLowerCase(Locale.ROOT)))
+                .filter(term -> !FULLTEXT_STOPWORDS.contains(StringUtils.toRootLowerCase(term)))
                 .map(term -> "+" + term + "*")
                 .collect(Collectors.joining(" "));
     }

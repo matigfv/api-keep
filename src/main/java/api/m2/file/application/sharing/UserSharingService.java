@@ -64,9 +64,16 @@ public class UserSharingService {
         userFileShareRepository.save(share);
         fileActivityLogService.record(file.getId(), file.getWorkspaceId(), FileActivityAction.SHARED,
                 file.getName(), owner.id(), owner.email(), "con '" + targetUser.email() + "'");
-        eventPublisher.publishEvent(new UserFileShareEvent(
-                share.getId(), file.getId(), file.getName(), targetUser.email(), owner.email(),
-                share.getPermission(), share.getExpiresAt(), EventType.USER_FILE_SHARED));
+        eventPublisher.publishEvent(UserFileShareEvent.builder()
+                .shareId(share.getId())
+                .fileId(file.getId())
+                .fileName(file.getName())
+                .sharedWithEmail(targetUser.email())
+                .sharedByEmail(owner.email())
+                .permission(share.getPermission())
+                .expiresAt(share.getExpiresAt())
+                .eventType(EventType.USER_FILE_SHARED)
+                .build());
 
         return userFileShareMapper.toResponse(share);
     }

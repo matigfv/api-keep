@@ -29,6 +29,9 @@ public class FileTreePublishServiceWebSocket {
                                     + event.eventType());
         };
         log.debug("Publicando cambio de árbol de archivos en {}", topic);
-        messagingTemplate.convertAndSend(topic, new EventWrapper<>(event.eventType(), event.file()));
+        messagingTemplate.convertAndSend(topic, EventWrapper.builder()
+                .eventType(event.eventType())
+                .message(event.file())
+                .build());
     }
 }

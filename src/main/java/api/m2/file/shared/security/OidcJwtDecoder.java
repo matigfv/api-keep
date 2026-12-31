@@ -1,5 +1,8 @@
 package api.m2.file.shared.security;
 
+import org.apache.commons.lang3.StringUtils;
+import lombok.Builder;
+import api.m2.file.dto.identity.TokenSettings;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.oauth2.jose.jws.SignatureAlgorithm;
 import org.springframework.security.oauth2.jwt.BadJwtException;
@@ -16,7 +19,8 @@ public class OidcJwtDecoder implements JwtDecoder {
     private final OidcSettingsProvider provider;
     private volatile Built built;
 
-    private record Built(OidcSettingsProvider.TokenSettings source, JwtDecoder decoder) {
+    @Builder
+    private record Built(TokenSettings source, JwtDecoder decoder) {
     }
 
     @Override
@@ -27,19 +31,22 @@ public class OidcJwtDecoder implements JwtDecoder {
         }
         var current = built;
         if (current == null || !current.source().equals(settings)) {
-            current = new Built(settings, build(settings));
+            current = Built.builder()
+                    .source(settings)
+                    .decoder(build(settings))
+                    .build();
             built = current;
         }
         return current.decoder().decode(token);
     }
 
-    private static JwtDecoder build(OidcSettingsProvider.TokenSettings settings) {
-        var builder = settings.jwksUrl().isEmpty()
+    private static JwtDecoder build(TokenSettings settings) {
+        var builder = StringUtils.isEmpty(settings.jwksUrl())
                 ? NimbusJwtDecoder.withIssuerLocation(settings.issuerUrl())
                 : NimbusJwtDecoder.withJwkSetUri(settings.jwksUrl());
         var decoder = builder.jwsAlgorithm(SignatureAlgorithm.RS256).build();
-        if (!settings.expectedIssuer().isEmpty()) {
-            decoder.setJwtValidator(JwtValidators.createDefaultWithIssuer(settings.expectedIssuer()));
+        if (StringUtils.isNotEmpty(settings.issuerUrl())) {
+            decoder.setJwtValidator(JwtValidators.createDefaultWithIssuer(settings.issuerUrl()));
         }
         return decoder;
     }
